@@ -1,12 +1,12 @@
 (function () {
     'use strict';
-    const hours = ['24','12','8','4','1','0'];
+    const hours = ['24','12','8','4','1'];
     const $ = id => document.getElementById(id);
     const panel = $('leagueAveragesPanel');
     if (!panel) return;
     const search = $('leagueAveragesSearch'), period = $('leagueAveragesWindow'), min = $('leagueAveragesMin');
     const tbody = $('leagueAveragesBody'), meta = $('leagueAveragesMeta'), count = $('leagueAveragesCount');
-    let open = false, sort = '8', desc = true, data = null, requestId = 0;
+    let open = false, sort = '8', rankHour = '8', desc = true, data = null, requestId = 0;
     const cache = new Map();
     let logos = {}, logoPromise = null;
     function loadLogos() {
@@ -24,6 +24,7 @@
         search.placeholder = t('Search league...','Lig ara...');
         $('leaguePeriodLabel').textContent = t('Period','Dönem');
         $('leagueSampleLabel').textContent = t('Min. samples (T-8)','Min. örnek (T-8)');
+        $('leagueRankHeader').textContent = t('Rank','Sıra')+' (T-'+rankHour+')';
         $('leagueNameHeader').textContent = t('League','Lig');
         $('leagueMatchesHeader').textContent = t('Matches','Maç');
         Array.from(period.options).forEach(o => o.textContent = o.value === 'all' ? t('All time','Tüm dönem') : o.value + t(' days',' gün'));
@@ -42,14 +43,22 @@
             (data.window_start || data.archive_first_day) + ' — ' + data.archive_last_day +
             t(' • Updated: ', ' • Güncelleme: ') + date.toLocaleString(locale() === 'tr' ? 'tr-TR':'en-GB') +
             t(' • Each checkpoint shows its valid sample count.', ' • Her T noktası geçerli örnek sayısını gösterir.') +
-            (stale ? t(' • Archive delayed; latest available dates shown.', ' • Arşiv gecikmeli; son mevcut tarihler gösteriliyor.') : '') +
-            (!data.leagues.some(r => (r.checkpoints['0']?.n || 0)>0) ? t(' • T-0: no archived kickoff observations.', ' • T-0: başlama anı kaydı bulunmuyor.') : t(' • T-0: last valid pre-kickoff observation within 15 min.', ' • T-0: başlama öncesindeki son 15 dakikada geçerli kayıt.'));
+            (stale ? t(' • Archive delayed; latest available dates shown.', ' • Arşiv gecikmeli; son mevcut tarihler gösteriliyor.') : '') + t(' • Rank by T-'+rankHour+' across all leagues with valid data, before filters.', ' • T-'+rankHour+' sırası, filtrelerden önce tüm geçerli ligler üzerinden hesaplanır.');
     }
     function render() {
         if (!data) return;
         labels(); setMeta();
         const term = search.value.trim().toLocaleLowerCase();
-        const val = (row,key) => key==='league' ? row.league : key==='fixtures' ? row.fixtures : row.checkpoints[key]?.mean_gbp;
+        const ranked = data.leagues.filter(r => Number.isFinite(r.checkpoints[rankHour]?.mean_gbp) && r.checkpoints[rankHour].n>0)
+            .sort((a,b)=>b.checkpoints[rankHour].mean_gbp-a.checkpoints[rankHour].mean_gbp || a.league.localeCompare(b.league));
+        const ranks = new Map();
+        let previous, position=0;
+        ranked.forEach((r,i)=>{
+            const value=r.checkpoints[rankHour].mean_gbp;
+            if(i===0 || value!==previous)position=i+1;
+            ranks.set(r.league,position);previous=value;
+        });
+        const val = (row,key) => key==='rank' ? ranks.get(row.league) : key==='league' ? row.league : key==='fixtures' ? row.fixtures : row.checkpoints[key]?.mean_gbp;
         const rows = data.leagues.filter(r => r.league.toLocaleLowerCase().includes(term) && (r.checkpoints['8']?.n || 0)>=Number(min.value));
         rows.sort((a,b)=>{
             const x=val(a,sort),y=val(b,sort);
@@ -63,6 +72,7 @@
         const fragment=document.createDocumentFragment();
         rows.forEach(r=>{
             const tr=document.createElement('tr'), name=document.createElement('td'), fixtures=document.createElement('td');
+            const rank=document.createElement('td');rank.className='league-rank';rank.textContent=ranks.has(r.league)?'#'+ranks.get(r.league):'—';rank.title=t('Rank among '+ranked.length+' leagues with data','Verisi bulunan '+ranked.length+' lig arasındaki sıra');tr.append(rank);
             name.className='league-name';
             const label=document.createElement('div'), slot=document.createElement('span'), title=document.createElement('span');
             label.className='league-name-label';slot.className='league-logo-slot';slot.setAttribute('aria-hidden','true');
@@ -121,7 +131,8 @@
     search.addEventListener('input',render);min.addEventListener('change',render);period.addEventListener('change',load);
     function changeSort(header) {
         const key=header.dataset.leagueSort;
-        desc=sort===key?!desc:key!=='league';sort=key;
+        desc=sort===key?!desc:!['league','rank'].includes(key);sort=key;
+        if(hours.includes(key))rankHour=key;
         panel.querySelectorAll('[data-league-sort]').forEach(h=>{
             const active=h===header;h.classList.toggle('active',active);h.setAttribute('aria-sort',active?(desc?'descending':'ascending'):'none');
             h.querySelector('.sort-arrow').textContent=active?(desc?'▼':'▲'):'';

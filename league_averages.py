@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-CHECKPOINTS = (24, 12, 8, 4, 1, 0)
+CHECKPOINTS = (24, 12, 8, 4, 1)
 WINDOWS = (7, 15, 30, 45, 90, "all")
 STATE_DIR = Path("/var/lib/smartxflow-league-averages")
 TR = ZoneInfo("Europe/Istanbul")

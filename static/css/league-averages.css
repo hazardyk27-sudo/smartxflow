@@ -9,7 +9,7 @@ body.league-averages-active #mobMktRow,body.league-averages-active .mob-action-r
 .league-control select{font-family:inherit;cursor:pointer;color:var(--color-text-primary,#c9d1d9);background:var(--color-bg-secondary,#1c1f23)}
 .league-averages-meta{color:var(--color-text-secondary,#8b949e);font-size:12px;padding:2px 4px 5px;flex-shrink:0;line-height:1.5}
 .league-averages-table{min-width:740px;display:table!important;table-layout:fixed}
-.league-averages-table th:first-child,.league-averages-table td:first-child{text-align:left;padding-left:22px}
+.league-averages-table th:nth-child(2),.league-averages-table td:nth-child(2){text-align:left;padding-left:12px}
 .league-averages-table td{text-align:center;font-variant-numeric:tabular-nums}
 .league-averages-table tbody tr{cursor:default}
 .league-averages-table .league-name{color:var(--color-text-primary,#c9d1d9);font-weight:500;overflow-wrap:anywhere}
@@ -17,7 +17,7 @@ body.league-averages-active #mobMktRow,body.league-averages-active .mob-action-r
 .league-averages-table .league-sample{display:block;color:var(--color-text-secondary,#8b949e);font-size:11px;margin-top:3px}
 .league-averages-table .league-no-data{color:var(--color-text-secondary,#8b949e)}
 .league-averages-table .league-message{text-align:center!important;padding:36px}
-@media(max-width:767px){.league-averages-panel{gap:6px}.league-averages-toolbar .toolbar-left{width:100%;gap:8px}.league-averages-toolbar .search-box{width:100%;min-width:0}.league-averages-scroll{display:block!important;overflow:auto}.league-averages-table{min-width:690px}.league-averages-table td{height:49px;padding:7px}.league-averages-table td:first-child,.league-averages-table th:first-child{position:sticky;left:0;background:#1c1f23;z-index:2;padding-left:10px}.league-averages-table th:first-child{z-index:3}.league-averages-table .league-volume{font-size:12px}#mobCatRow [data-league-open]{font-size:11px}}
+@media(max-width:767px){.league-averages-panel{gap:6px}.league-averages-toolbar .toolbar-left{width:100%;gap:8px}.league-averages-toolbar .search-box{width:100%;min-width:0}.league-averages-scroll{display:block!important;overflow:auto}.league-averages-table{min-width:690px}.league-averages-table td{height:49px;padding:7px}.league-averages-table td:first-child,.league-averages-table th:first-child{position:sticky;left:0;background:#1c1f23;z-index:2;padding-left:6px}.league-averages-table th:first-child{z-index:3}.league-averages-table .league-volume{font-size:12px}#mobCatRow [data-league-open]{font-size:11px}}
 
 .league-name-label{display:flex;align-items:center;gap:10px;min-width:0}
 .league-logo-slot{width:28px;height:28px;flex:0 0 28px;position:relative;display:grid;place-items:center}
@@ -25,3 +25,6 @@ body.league-averages-active #mobMktRow,body.league-averages-active .mob-action-r
 .league-logo.loaded{opacity:1}
 .league-logo-fallback{color:#69727e;font-size:18px}
 .league-logo-fallback[hidden]{display:none}
+
+.league-averages-table .league-rank{color:#a3adb8;font-weight:600;white-space:nowrap}
+@media(max-width:768px){#leagueAveragesPanel .league-averages-toolbar{display:flex!important}#leagueAveragesPanel .toolbar-left{display:flex!important}#leagueAveragesPanel .search-box{display:flex!important}}
