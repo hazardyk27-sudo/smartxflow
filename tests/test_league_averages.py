@@ -14,6 +14,9 @@ def cp(h,lag=0,amount="£ 50.50"):
 
 def test_checkpoint_exact_and_missing():
     assert valid_volume(cp(8,900),KO)==(8,80.5)
+    assert valid_volume(cp(0,60),KO)==(0,80.5)
+    assert valid_volume(cp(0,0),KO) is None
+    assert valid_volume(cp(0,901),KO) is None
     for c in (cp(8,901),cp(8,-1),cp(8,0,"NaN"),cp(8,0,"-10"),cp(7)):
         assert valid_volume(c,KO) is None
 
@@ -25,6 +28,8 @@ def test_dedup_windows_and_null():
     assert out["30"]==[]
     assert out["all"][0]["checkpoints"]["8"]=={"mean_gbp":80.5,"n":1}
     assert out["all"][0]["checkpoints"]["24"]=={"mean_gbp":None,"n":0}
+    assert out["90"] == out["all"]
+    assert out["90"][0]["checkpoints"]["0"] == {"mean_gbp":None,"n":0}
 
 def test_performance_canonical_and_roi():
     sig={"event":"SIGNAL_RECORDED","event_id":1,"engine":"V1","fixture_uid":"a","league":"L","recorded_at":"2026-12-01T10:00:00Z","odds":1.8}

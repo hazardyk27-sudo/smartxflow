@@ -1980,8 +1980,8 @@ def league_averages_api():
     if session.get('license_plan') == 'test':
         return jsonify(error='LICENSE_REQUIRED'), 403
     from league_averages import load_window
-    window = request.args.get('window', '30')
-    if window not in ('7', '15', '30', '45', 'all'):
+    window = request.args.get('window', '90')
+    if window not in ('7', '15', '30', '45', '90', 'all'):
         return jsonify(error='INVALID_WINDOW'), 400
     try:
         return jsonify(load_window(window))

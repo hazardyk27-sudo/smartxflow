@@ -1,6 +1,6 @@
 (function () {
     'use strict';
-    const hours = ['24','12','8','4','1'];
+    const hours = ['24','12','8','4','1','0'];
     const $ = id => document.getElementById(id);
     const panel = $('leagueAveragesPanel');
     if (!panel) return;
@@ -32,7 +32,7 @@
     function message(text) {
         tbody.replaceChildren();
         const tr = document.createElement('tr'), td = document.createElement('td');
-        td.colSpan = 7; td.className = 'league-message'; td.textContent = text;
+        td.colSpan = 8; td.className = 'league-message'; td.textContent = text;
         tr.append(td); tbody.append(tr); count.textContent = '';
     }
     function setMeta() {
@@ -42,7 +42,8 @@
             (data.window_start || data.archive_first_day) + ' — ' + data.archive_last_day +
             t(' • Updated: ', ' • Güncelleme: ') + date.toLocaleString(locale() === 'tr' ? 'tr-TR':'en-GB') +
             t(' • Each checkpoint shows its valid sample count.', ' • Her T noktası geçerli örnek sayısını gösterir.') +
-            (stale ? t(' • Archive delayed; latest available dates shown.', ' • Arşiv gecikmeli; son mevcut tarihler gösteriliyor.') : '');
+            (stale ? t(' • Archive delayed; latest available dates shown.', ' • Arşiv gecikmeli; son mevcut tarihler gösteriliyor.') : '') +
+            (!data.leagues.some(r => (r.checkpoints['0']?.n || 0)>0) ? t(' • T-0: no archived kickoff observations.', ' • T-0: başlama anı kaydı bulunmuyor.') : t(' • T-0: last valid pre-kickoff observation within 15 min.', ' • T-0: başlama öncesindeki son 15 dakikada geçerli kayıt.'));
     }
     function render() {
         if (!data) return;

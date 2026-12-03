@@ -40,7 +40,7 @@ def health():
 @app.get("/api/league-averages")
 def league():
     try:
-        return jsonify(load_window(request.args.get("window","30"), STATE))
+        return jsonify(load_window(request.args.get("window","90"), STATE))
     except ValueError:
         return jsonify(error="INVALID_WINDOW"),400
     except (OSError,KeyError,TypeError):

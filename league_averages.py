@@ -19,8 +19,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-CHECKPOINTS = (24, 12, 8, 4, 1)
-WINDOWS = (7, 15, 30, 45, "all")
+CHECKPOINTS = (24, 12, 8, 4, 1, 0)
+WINDOWS = (7, 15, 30, 45, 90, "all")
 STATE_DIR = Path("/var/lib/smartxflow-league-averages")
 TR = ZoneInfo("Europe/Istanbul")
 CAPITALE = "hazardyk27-sudo/capitale"
@@ -264,7 +264,7 @@ def refresh_volumes(state=STATE_DIR, as_of=None, seed=None):
         file = state / "days" / (day + "-" + digest + ".json")
         if file.exists():
             value = json.loads(file.read_text())
-            if value.get("source_checksum") == digest and value.get("version") == 1:
+            if value.get("source_checksum") == digest and value.get("version") == 2:
                 return day, value["rows"]
         path = f"archive/{day.replace('-', '/')}/05_pratik_arsiv/checkpoints.jsonl.gz"
         raw = None
@@ -279,7 +279,7 @@ def refresh_volumes(state=STATE_DIR, as_of=None, seed=None):
         if sum(bool(line.strip()) for line in raw.splitlines()) != entry["fixtures"]:
             raise ValueError("checkpoint count mismatch: " + day)
         rows = archive_rows(raw)
-        atomic_json(file, {"version": 1, "source_checksum": digest, "rows": rows})
+        atomic_json(file, {"version": 2, "source_checksum": digest, "rows": rows})
         return day, rows
 
     with ThreadPoolExecutor(max_workers=4) as pool:
