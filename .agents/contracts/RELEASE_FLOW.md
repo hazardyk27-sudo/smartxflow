@@ -1,51 +1,31 @@
 # SmartXFlow Release Flow
 
-REFERENCE_VERSION: 2
+REFERENCE_VERSION: 3
+Owner-approved 2026-12-04: mandatory Replit synchronization and Preview approval are removed for Hetzner releases. User production approval remains mandatory.
 
-Open only for GitHub/Replit/Hetzner sync, release or deployment work.
+Open for GitHub/Hetzner release or explicitly requested optional Replit synchronization.
 
 ## Canonical roles
 
 - GitHub tracked source/history is canonical.
-- `preview` is development/Preview.
+- `preview` is the development and testing branch.
 - `main` is the exact latest user-approved production SHA.
-- Replit Preview only runs the exact GitHub `preview` tracked tree/history.
-- Hetzner runs production; never edit production files in place.
+- Hetzner runs production; never edit production source files in place.
+- Replit is optional and outside the default release path. Do not invoke Replit tools, shell, sync or publication unless the owner explicitly requests Replit work.
 
-## Required flow
+## Required GitHub-to-Hetzner flow
 
 1. Start from current `main`; make/test changes on `preview`.
-2. Normally sync Replit Preview only to the exact GitHub `preview` SHA and obtain user Preview approval. For a specifically authorized Replit-excluded release, follow the exception below.
-3. Before user production approval, never promote to `main` or deploy Hetzner/Replit Production.
-4. After approval, fast-forward the exact approved `preview` SHA to `main`, then deploy/publish that exact `main` SHA.
-5. Stop on ordinary divergence; no force-push, reset, rebase, cherry-pick or improvised merge around the guardrails.
+2. Read the exact GitHub `preview` and `main` HEADs; abort on ordinary divergence. Prove the candidate is a fast-forward from main, inspect the diff and require relevant GitHub CI and targeted tests to pass. Replit sync or Preview approval is not a prerequisite.
+3. Verify database/schema/version migrations and signal contracts before any release changing the engine. Never relabel immutable historical events.
+4. Obtain explicit user production approval for the release. Before approval never promote to main or deploy.
+5. Fast-forward the exact approved CI-validated preview SHA to main without force. Deploy exact main SHA through the canonical GitHub Actions Hetzner workflow.
+6. Verify the deployment job, exact server HEAD and clean tracked tree, service health, live web/API, durable queues and relevant signal rules. Report unknown/unverified checks and CI failures plainly.
+7. Stop on safety failures; never force-push, reset, rebase, cherry-pick, discard uncommitted work, bypass guards or modify Hetzner tracked source in place. Preserve backups; existing emergency hotfixes may only be reconciled through a verified exact-tree approved release without losing content. Replit access failure does not block the default Hetzner release.
 
-## Explicit Replit-excluded production releases
+This policy supersedes v2's required Replit synchronization and its one-release-exception requirement. It does not waive user production approval or any testing, integrity, or safety requirement.
 
-When the user has expressly prohibited touching Replit and explicitly orders a
-specific Hetzner release, their authorization is a one-release exception to the
-Replit Preview sync/Preview-approval requirement, not an ongoing bypass.
-No Replit tooling, shell, source changes, sync or publish may be invoked.
-
-This alternative still requires all of the following:
-
-1. Read the exact GitHub `preview` and `main` HEADs; abort on branch divergence.
-2. Prove the exact `preview` SHA is fast-forward from `main`; inspect the
-   diff and require relevant GitHub CI checks to pass.
-3. Verify database/schema/version migrations and signal contracts before a
-   release that changes the engine. Never relabel old immutable events.
-4. Fast-forward `main` to that exact CI-validated `preview` SHA without force;
-   GitHub Actions deploys the exact `main` SHA to Hetzner.
-5. Check the deployment job, exact server HEAD, service health, live web/API,
-   durable queue, and signal rules. Report unknown or unverified checks plainly.
-6. On any safety failure, stop and escalate: never force-push, rewrite
-   history, modify Hetzner tracked files in place or claim success.
-
-The user must explicitly authorize this path for each production release.
-An ordinary development instruction, past exception, or passing CI alone is
-not release authorization.
-
-## Replit Preview synchronization
+## Optional Replit Preview synchronization (only on explicit request)
 
 Never use Replit Agent for source transfer/edit/sync. Use only the canonical helper from Replit Shell against an exact 40-character `preview` SHA:
 
