@@ -1,0 +1,25 @@
+name: League Averages Tests
+on:
+  push:
+    branches: [preview, main]
+    paths:
+      - 'league_averages.py'
+      - 'scripts/refresh_league_averages.py'
+      - 'templates/league_averages.html'
+      - 'static/js/league-averages.js'
+      - 'static/css/league-averages.css'
+      - 'static/league-logos.json'
+      - 'tests/test_league_averages.py'
+      - '.github/workflows/league-averages-tests.yml'
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pytest requests
+      - run: python -m pytest -q tests/test_league_averages.py
+      - run: node --check static/js/league-averages.js

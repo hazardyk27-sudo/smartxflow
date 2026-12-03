@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh league averages daily after Pratik Archive publication
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Europe/Istanbul
+Persistent=true
+OnBootSec=5min
+Unit=smartxflow-league-averages.service
+
+[Install]
+WantedBy=timers.target

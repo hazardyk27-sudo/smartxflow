@@ -28,6 +28,8 @@ required=(
   "$APP_DIR/deploy/systemd/smartxflow-learning-archive-prematch.timer"
   "$APP_DIR/deploy/systemd/smartxflow-learning-archive-postmatch.service"
   "$APP_DIR/deploy/systemd/smartxflow-learning-archive-postmatch.timer"
+  "$APP_DIR/deploy/systemd/smartxflow-league-averages.service"
+  "$APP_DIR/deploy/systemd/smartxflow-league-averages.timer"
 )
 
 for path in "${required[@]}"; do
@@ -59,6 +61,9 @@ as_root /usr/bin/install -m 0644 "$APP_DIR/deploy/systemd/smartxflow-learning-ar
 as_root /usr/bin/install -m 0644 "$APP_DIR/deploy/systemd/smartxflow-learning-archive-postmatch.service" "$SYSTEMD_DIR/smartxflow-learning-archive-postmatch.service"
 as_root /usr/bin/install -m 0644 "$APP_DIR/deploy/systemd/smartxflow-learning-archive-postmatch.timer" "$SYSTEMD_DIR/smartxflow-learning-archive-postmatch.timer"
 
+as_root /usr/bin/install -m 0644 "$APP_DIR/deploy/systemd/smartxflow-league-averages.service" "$SYSTEMD_DIR/smartxflow-league-averages.service"
+as_root /usr/bin/install -m 0644 "$APP_DIR/deploy/systemd/smartxflow-league-averages.timer" "$SYSTEMD_DIR/smartxflow-league-averages.timer"
+
 as_root /bin/systemctl daemon-reload
 as_root /bin/systemctl enable \
   smartxflow-web.service \
@@ -69,5 +74,7 @@ as_root /bin/systemctl enable \
   smartxflow-predictor-orchestrator.service \
   smartxflow-learning-archive-prematch.timer \
   smartxflow-learning-archive-postmatch.timer
+
+as_root /bin/systemctl enable --now smartxflow-league-averages.timer
 
 echo "UNIT_SYNC_OK"

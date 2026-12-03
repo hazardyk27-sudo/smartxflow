@@ -1,0 +1,18 @@
+[Unit]
+Description=SmartXFlow daily read-only league aggregates
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/smartxflow/scripts/refresh_league_averages.py
+
+[Service]
+Type=oneshot
+User=smartxflow
+Group=smartxflow
+WorkingDirectory=/opt/smartxflow
+StateDirectory=smartxflow-league-averages
+StateDirectoryMode=0750
+ExecStart=/opt/smartxflow/venv/bin/python /opt/smartxflow/scripts/refresh_league_averages.py
+TimeoutStartSec=900
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0027

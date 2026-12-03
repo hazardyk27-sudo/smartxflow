@@ -1974,6 +1974,21 @@ def trigger_admin_warmup():
         _admin_warmup_started = True
     threading.Thread(target=_lazy_admin_warmup, daemon=True).start()
 
+@app.route('/api/league-averages')
+@license_required
+def league_averages_api():
+    if session.get('license_plan') == 'test':
+        return jsonify(error='LICENSE_REQUIRED'), 403
+    from league_averages import load_window
+    window = request.args.get('window', '30')
+    if window not in ('7', '15', '30', '45', 'all'):
+        return jsonify(error='INVALID_WINDOW'), 400
+    try:
+        return jsonify(load_window(window))
+    except (OSError, ValueError, KeyError, TypeError):
+        return jsonify(error='LEAGUE_AVERAGES_UNAVAILABLE'), 503
+
+
 @app.route('/api/matches')
 @license_required
 def get_matches():

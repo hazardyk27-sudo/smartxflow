@@ -47,6 +47,8 @@
     <script defer src="/static/js/vendor/dayjs-timezone.js"></script>
     <script defer src="/static/js/vendor/dayjs-customParseFormat.js"></script>
     <script defer src="/static/js/app.js?v={{ asset_v("js/app.js") }}"></script>
+    <link rel="stylesheet" href="/static/css/league-averages.css?v={{ asset_v("css/league-averages.css") }}">
+    <script defer src="/static/js/league-averages.js?v={{ asset_v("js/league-averages.js") }}"></script>
     <script>
     (function () {
         var baseSignalsUiPromise = null;
@@ -335,6 +337,10 @@
             </svg>
             <span data-i18n="app.tab.odds_btts">Oran KG</span>
         </button>
+        <button class="tab" type="button" data-market="league_averages" data-league-open aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M7 16V9m5 7V5m5 11v-5"/></svg>
+            <span data-league-label>League Averages</span>
+        </button>
         <button class="tab tab-live" data-market="live" onclick="switchToLive()">
             <span class="live-dot"></span>
             <span data-i18n="app.tab.live">Canlı</span>
@@ -360,6 +366,7 @@
         <div class="mob-ctrl-row mob-cat-row" id="mobCatRow">
             <button class="mob-tab active" data-cat="moneyway" onclick="selectMobCat('moneyway')">Moneyway</button>
             <button class="mob-tab" data-cat="dropping" onclick="selectMobCat('dropping')" data-i18n="app.tab.odds_drop">Oran</button>
+            <button class="mob-tab" type="button" data-league-open aria-pressed="false"><span data-league-label>League Averages</span></button>
             <button class="mob-tab" data-cat="live" onclick="selectMobCat('live')"><span class="live-dot"></span> <span data-i18n="app.tab.live">Canlı</span></button>
         </div>
         <div class="mob-ctrl-row mob-mkt-row" id="mobMktRow">
@@ -529,6 +536,7 @@
 
         </section>
 
+        {% include "league_averages.html" %}
     </main>
 
     <div class="alarms-sidebar" id="alarmsSidebar">
