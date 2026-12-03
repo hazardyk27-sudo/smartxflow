@@ -1,0 +1,27 @@
+[Unit]
+Description=SXF 5X DRAW FLOW prospective read-only research
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/smartxflow-preview/scripts/draw_flow_prospective_shadow.py
+
+[Service]
+Type=oneshot
+User=smartxflow
+Group=smartxflow
+WorkingDirectory=/opt/smartxflow-preview
+EnvironmentFile=/opt/smartxflow/.env
+EnvironmentFile=/etc/smartxflow/base-worker.env
+Environment=SXF_DRAW_FLOW_SHADOW_APPROVED=yes
+ExecStart=/opt/smartxflow/venv/bin/python /opt/smartxflow-preview/scripts/draw_flow_prospective_shadow.py
+StateDirectory=smartxflow-draw-flow-shadow
+StateDirectoryMode=0750
+UMask=0077
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/opt/smartxflow/.env -/etc/smartxflow/base-worker.env
+Nice=10
+CPUWeight=25
+MemoryMax=160M
