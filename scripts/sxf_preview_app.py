@@ -46,6 +46,19 @@ def league():
     except (OSError,KeyError,TypeError):
         return jsonify(error="LEAGUE_AVERAGES_UNAVAILABLE"),503
 
+@app.get("/api/base-signals/feed")
+def preview_draw_flow_feed():
+    from draw_flow_preview import load_feed
+    try:
+        if request.args.get("days","21")!="21":
+            raise ValueError("invalid window")
+        first=request.args.get("start") or (datetime.now(timezone.utc).date()-timedelta(days=10)).isoformat()
+        return jsonify(load_feed(first))
+    except ValueError:
+        return jsonify(error="INVALID_DATE_WINDOW"),400
+    except (OSError,KeyError,TypeError):
+        return jsonify(error="SIGNAL_DATA_UNAVAILABLE"),503
+
 @app.get("/api/auth/session-status")
 def session_status():
     return jsonify(status="ok",plan="pro",test_mode=False)

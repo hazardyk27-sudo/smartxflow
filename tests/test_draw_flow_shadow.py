@@ -32,3 +32,48 @@ def test_replay_no_same_day_leak():
     r=dict(base,uid="x",total=500,observed=NOW.isoformat(),odds="1.8",side="1",share=".8",favorite=True,drawflow=".2")
     picks,_=replay({"2026-12-01":rows+[r],"2026-12-02":[dict(r,uid="y",total=700)]},{})
     assert len(picks)==1 and picks[0]["uid"]=="y"
+
+
+def test_preview_replay_and_freshness(tmp_path):
+    import json
+    from draw_flow_preview import history_from_report, load_feed
+    from league_averages import atomic_json
+    row={"uid":"historical","kickoff":"2026-12-03T20:00:00+00:00","observed":"2026-12-03T12:00:00+00:00",
+         "home":"Home","away":"Away","league":"L","side":"1","state":"PASS","odds":"1.8","share":".85",
+         "total":5000,"baseline":1000,"baseline_n":12,"drawflow":".12","score":"1-1","outcome":"DRAW"}
+    history_from_report({"picks":[row,{**row,"uid":"missing","state":"PASS_FLOW_UNVERIFIED","drawflow":None}],
+        "last_day":"2026-12-03","summary":{"flow_unverified":1}},tmp_path)
+    atomic_json(tmp_path/"current.json",{"schema":"DRAW_FLOW_CURRENT_V1","checked_at":NOW.isoformat(),"status":"OK","items":[]})
+    value=load_feed("2026-12-01",tmp_path,NOW)
+    assert len(value["items"])==1 and value["items"][0]["is_replay"]
+    assert value["items"][0]["outcome"]=="LOSS"
+    assert value["items"][0]["uid"]!="historical"
+    assert value["draw_flow_health"]["prospective_count"]==0
+    assert value["draw_flow_health"]["status"]=="OK"
+    assert load_feed("2026-12-01",tmp_path,NOW+timedelta(minutes=13))["draw_flow_health"]["status"]=="STALE"
+
+
+def test_settlement_separate_from_observation(tmp_path):
+    import json, sqlite3
+    from scripts.draw_flow_prospective_shadow import settle, publish
+    db=sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE observations(key TEXT PRIMARY KEY,payload TEXT NOT NULL)")
+    row={"uid":"a","match_hash":"123456789abc","kickoff":(NOW-timedelta(hours=4)).isoformat(),
+         "observed":(NOW-timedelta(hours=12)).isoformat(),"recorded_at":(NOW-timedelta(hours=11,minutes=50)).isoformat(),
+         "home":"H","away":"A","league":"L","state":"PASS","side":"2","odds":"1.8","share":".8","total":"5000","baseline":"1000","baseline_n":12,"drawflow":".1"}
+    original=json.dumps(row)
+    db.execute("INSERT INTO observations VALUES (?,?)",("key",original))
+    class Score:
+        calls=0
+        def _finished_results(self,items,fixtures):
+            self.calls+=1
+            items[0].update(result_state="FT",final_score="0-1",outcome="WIN")
+            return "ok"
+    source=Score()
+    assert settle(db,NOW,source)=="ok"
+    assert settle(db,NOW+timedelta(minutes=5),source)=="ok" and source.calls==1
+    publish(db,NOW,{"fixtures":1},"OK",tmp_path)
+    output=json.loads((tmp_path/"current.json").read_text())
+    assert output["items"][0]["outcome"]=="WIN"
+    assert "match_hash" not in output["items"][0] and "source_ids" not in output["items"][0]
+    assert db.execute("SELECT payload FROM observations").fetchone()[0]==original

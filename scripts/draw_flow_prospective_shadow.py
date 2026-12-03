@@ -13,7 +13,9 @@ from uuid import UUID
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from base_signal_engine.reader import SupabaseMoneywayReader, _iso, _parse_time
-from league_averages import load_window, TR
+from league_averages import load_window, TR, atomic_json
+from draw_flow_preview import PUBLIC, item
+from base_signal_engine.feed import BaseSignalsFeed
 from draw_flow_shadow import RULESET, evaluate
 
 HOURS=(11,12,14,16,18,20)
@@ -34,7 +36,7 @@ def market_rows(reader, uid, start, end):
     groups={};seen=set()
     for r in rows:
         t=_parse_time(r["scraped_at_utc"]);rid=r["id"]
-        if str(UUID(r["fixture_uid"]))!=uid or not start<=t<=end or rid in seen:
+        if str(UUID(r["fixture_uid"]))!=uid or r["market"]!="1X2" or not start<=t<=end or rid in seen:
             raise ValueError("source identity/time mismatch")
         seen.add(rid);groups.setdefault(t,[]).append(r)
     out={}
@@ -75,7 +77,7 @@ def scan(reader, db, now, snapshot):
     # Five-minute timer, 10m ingestion grace, 15m overlap. Never emit for an old checkpoint.
     lo=now+timedelta(hours=8,minutes=-25);hi=now+timedelta(hours=8,minutes=-10)
     fixtures=reader._get("fixtures",[
-        ("select","fixture_uid,home_team,away_team,league,kickoff_utc"),
+        ("select","fixture_uid,home_team,away_team,league,kickoff_utc,match_id_hash"),
         ("kickoff_utc","gte."+_iso(lo)),("kickoff_utc","lte."+_iso(hi)),
         ("order","kickoff_utc.asc,fixture_uid.asc"),("limit",str(MAX_FIXTURES+1))])
     if len(fixtures)>MAX_FIXTURES:
@@ -122,7 +124,7 @@ def scan(reader, db, now, snapshot):
             if latest.kickoff_utc!=ko:raise ValueError("fixture kickoff changed")
         evidence={"ruleset":RULESET,"mode":"PROSPECTIVE_SHADOW_ONLY","uid":uid,
                   "kickoff":ko.isoformat(),"checkpoint_at":target.isoformat(),"recorded_at":now.isoformat(),
-                  "league":f["league"],"home":f["home_team"],"away":f["away_team"],
+                  "league":f["league"],"home":f["home_team"],"away":f["away_team"],"match_hash":f.get("match_id_hash"),
                   "baseline_n":n,"baseline":str(mean),"baseline_commit":snapshot["source_commit"],
                   "baseline_as_of":snapshot["as_of"],"baseline_updated_at":snapshot["updated_at_utc"],
                   "state":state,**row}
@@ -134,10 +136,58 @@ def scan(reader, db, now, snapshot):
     return stats
 
 
+def settle(db, now, source):
+    """Bounded scoreboard enrichment; never rewrite an original observation."""
+    db.execute("CREATE TABLE IF NOT EXISTS settlements(key TEXT PRIMARY KEY,payload TEXT NOT NULL,checked_at TEXT NOT NULL)")
+    due=[]
+    for key,payload,stored,checked in db.execute("SELECT o.key,o.payload,s.payload,s.checked_at FROM observations o LEFT JOIN settlements s ON o.key=s.key"):
+        r=json.loads(payload)
+        if r["state"]!="PASS" or not r.get("match_hash"):
+            continue
+        kickoff=_parse_time(r["kickoff"])
+        if not timedelta(hours=3)<=now-kickoff<=timedelta(days=14):
+            continue
+        if checked and now-_parse_time(checked)<timedelta(minutes=30 if not stored or json.loads(stored).get("result_state")!="FT" else 1440):
+            continue
+        due.append((key,r,stored))
+    due=due[:25]
+    if not due:return "ok"
+    fixtures={}; items=[]; keys={}
+    for key,r,stored in due:
+        # Multiple kickoffs for one UID are ambiguous, not safe to enrich together.
+        if r["uid"] in fixtures:continue
+        fixtures[r["uid"]]={"fixture_uid":r["uid"],"match_id_hash":r["match_hash"],"kickoff_utc":r["kickoff"],
+                             "home_team":r["home"],"away_team":r["away"],"league":r["league"]}
+        items.append({"uid":r["uid"],"market":"1X2","selection":r["side"]});keys[r["uid"]]=(key,stored)
+    status=source._finished_results(items,fixtures)
+    for r in items:
+        key,old=keys[r["uid"]]
+        value={k:r.get(k) for k in ("result_state","final_score","outcome")}
+        if old and json.loads(old).get("result_state")=="FT" and value["result_state"]!="FT":
+            value=json.loads(old)
+        db.execute("INSERT INTO settlements VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET payload=excluded.payload,checked_at=excluded.checked_at",
+                   (key,json.dumps(value),now.isoformat()))
+    db.commit()
+    return status
+
+
+def publish(db, now, stats, status, public, results_state="ok"):
+    db.execute("CREATE TABLE IF NOT EXISTS settlements(key TEXT PRIMARY KEY,payload TEXT NOT NULL,checked_at TEXT NOT NULL)")
+    rows=[];unverified=0
+    for payload,settlement in db.execute("SELECT o.payload,s.payload FROM observations o LEFT JOIN settlements s ON o.key=s.key"):
+        r=json.loads(payload)
+        if r["state"]=="PASS_FLOW_UNVERIFIED":unverified+=1
+        if r["state"]=="PASS" and _parse_time(r["kickoff"])>=now-timedelta(days=46):
+            rows.append(item(r,settlement=json.loads(settlement) if settlement else None))
+    atomic_json(public/"current.json",{"schema":"DRAW_FLOW_CURRENT_V1","checked_at":now.isoformat(),
+                "status":status,"items":rows,"unverified":unverified,"fixtures":stats.get("fixtures"),
+                "results_source_state":results_state},mode=0o644)
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--state",type=Path,default=STATE)
     p.add_argument("--baseline",type=Path,default=BASELINE)
+    p.add_argument("--public",type=Path,default=PUBLIC)
     a=p.parse_args()
     if os.getenv("SXF_DRAW_FLOW_SHADOW_APPROVED")!="yes" or os.getenv("SXF_BASE_COMPOSITE_INDEX_VERIFIED")!="yes":
         p.error("explicit shadow approval and existing index verification required")
@@ -151,7 +201,11 @@ def main():
         reader=SupabaseMoneywayReader(os.environ["SUPABASE_URL"],os.environ["SUPABASE_SERVICE_ROLE_KEY"],request_timeout_seconds=10)
         try:
             result=scan(reader,db,now,load_window("90",a.baseline))
+            results_state=settle(db,now,BaseSignalsFeed(os.environ["SUPABASE_URL"],os.environ["SUPABASE_SERVICE_ROLE_KEY"]))
+            publish(db,now,result,"OK",a.public,results_state)
         except Exception as exc:
+            try:publish(db,now,{},"ERROR",a.public,"unavailable")
+            except Exception:pass
             print(json.dumps({"status":"SHADOW_ERROR","type":type(exc).__name__}),flush=True)
             raise SystemExit(2)
         finally:db.close()
