@@ -158,7 +158,7 @@
         if(button){e.preventDefault();e.stopImmediatePropagation();activate(button);return;}
         if(open&&e.target.closest('.market-tabs .tab,#mobCatRow .mob-tab'))close();
     },true);
-    mobileSort.addEventListener('change',()=>{const header=panel.querySelector('[data-league-sort=+mobileSort.value+]');if(header && sort!==mobileSort.value)changeSort(header);});
+    mobileSort.addEventListener('change',()=>{const header=Array.from(panel.querySelectorAll('[data-league-sort]')).find(h=>h.dataset.leagueSort===mobileSort.value);if(header && sort!==mobileSort.value)changeSort(header);});
     window.matchMedia('(max-width:768px)').addEventListener('change',()=>{if(open&&data)render();});
     search.addEventListener('input',render);min.addEventListener('change',render);period.addEventListener('change',load);
     function changeSort(header) {
