@@ -1,30 +1,38 @@
-.league-averages-panel[hidden]{display:none!important}
-body.league-averages-active .main-content>.matches-section{display:none!important}
+/* Reuse the Moneyway table, toolbar and mobile card styles from style.css.
+   Only league-specific layout/semantics are scoped here. */
+#leagueAveragesPanel[hidden]{display:none!important}
+body.league-averages-active .main-content>.matches-section:not(#leagueAveragesPanel){display:none!important}
 body.league-averages-active #mobMktRow,body.league-averages-active .mob-action-row{display:none!important}
-.league-averages-panel{display:flex;flex-direction:column;min-height:0;height:100%;gap:8px}
-.league-averages-toolbar{margin-bottom:0;gap:12px;flex-wrap:wrap}
-.league-averages-toolbar .toolbar-left{flex-wrap:wrap;gap:10px}
-.league-averages-toolbar .search-box{min-width:180px}
-.league-control{display:flex;align-items:center;gap:7px;color:var(--color-text-secondary,#8b949e);font-size:12px;white-space:nowrap}
-.league-control select{font-family:inherit;cursor:pointer;color:var(--color-text-primary,#c9d1d9);background:var(--color-bg-secondary,#1c1f23)}
-.league-averages-meta{color:var(--color-text-secondary,#8b949e);font-size:12px;padding:2px 4px 5px;flex-shrink:0;line-height:1.5}
-.league-averages-table{min-width:740px;display:table!important;table-layout:fixed}
-.league-averages-table th:nth-child(2),.league-averages-table td:nth-child(2){text-align:left;padding-left:12px}
-.league-averages-table td{text-align:center;font-variant-numeric:tabular-nums}
-.league-averages-table tbody tr{cursor:default}
-.league-averages-table .league-name{color:var(--color-text-primary,#c9d1d9);font-weight:500;overflow-wrap:anywhere}
-.league-averages-table .league-volume{display:block;color:#4ade80;font-weight:600;font-size:14px}
-.league-averages-table .league-sample{display:block;color:var(--color-text-secondary,#8b949e);font-size:11px;margin-top:3px}
-.league-averages-table .league-no-data{color:var(--color-text-secondary,#8b949e)}
-.league-averages-table .league-message{text-align:center!important;padding:36px}
-@media(max-width:767px){.league-averages-panel{gap:6px}.league-averages-toolbar .toolbar-left{width:100%;gap:8px}.league-averages-toolbar .search-box{width:100%;min-width:0}.league-averages-scroll{display:block!important;overflow:auto}.league-averages-table{min-width:690px}.league-averages-table td{height:49px;padding:7px}.league-averages-table td:first-child,.league-averages-table th:first-child{position:sticky;left:0;background:#1c1f23;z-index:2;padding-left:6px}.league-averages-table th:first-child{z-index:3}.league-averages-table .league-volume{font-size:12px}#mobCatRow [data-league-open]{font-size:11px}}
-
-.league-name-label{display:flex;align-items:center;gap:10px;min-width:0}
+#leagueAveragesPanel{min-height:0}
+#leagueAveragesPanel .toolbar{flex-wrap:wrap;gap:12px}
+#leagueAveragesPanel .toolbar-left{flex-wrap:wrap}
+.league-control{display:flex;align-items:center;gap:8px;color:var(--color-text-secondary);font-size:var(--font-secondary);white-space:nowrap}
+.league-control select{font-family:inherit}
+.league-averages-meta{color:var(--color-text-secondary);font-size:11px;padding:6px 0 0;flex-shrink:0;line-height:var(--line-height)}
+.league-averages-table{min-width:740px}
+.league-averages-table th{white-space:nowrap}
+.league-averages-table th:nth-child(2),.league-averages-table td:nth-child(2){text-align:left}
+.league-averages-table tbody tr,.league-mobile-card{cursor:default}
+.league-averages-table td{font-variant-numeric:tabular-nums}
+.league-averages-table .league-volume{max-width:none;line-height:1.35;text-align:center}
+.league-averages-table .league-message{text-align:center}
+.league-name-label{display:flex;align-items:center;gap:8px;min-width:0}
+.league-name-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .league-logo-slot{width:28px;height:28px;flex:0 0 28px;position:relative;display:grid;place-items:center}
 .league-logo{position:absolute;inset:0;width:28px;height:28px;object-fit:contain;opacity:0}
 .league-logo.loaded{opacity:1}
-.league-logo-fallback{color:#69727e;font-size:18px}
+.league-logo-fallback{color:var(--color-text-secondary);font-size:18px}
 .league-logo-fallback[hidden]{display:none}
-
-.league-averages-table .league-rank{color:#a3adb8;font-weight:600;white-space:nowrap}
-@media(max-width:768px){#leagueAveragesPanel .league-averages-toolbar{display:flex!important}#leagueAveragesPanel .toolbar-left{display:flex!important}#leagueAveragesPanel .search-box{display:flex!important}}
+@media(max-width:768px){
+    #leagueAveragesPanel .toolbar{display:flex!important;margin-bottom:8px}
+    #leagueAveragesPanel .toolbar-left{width:100%;gap:8px}
+    #leagueAveragesPanel .search-box{display:flex!important;width:100%}
+    #leagueAveragesPanel .league-control{font-size:11px;gap:4px}
+    #leagueAveragesPanel .league-control select{height:30px;padding:0 8px;font-size:11px}
+    #leagueAveragesPanel .league-averages-scroll{overflow:visible}
+    #leagueAveragesPanel .league-mobile-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+    #leagueAveragesPanel .league-mobile-stack{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+    #leagueAveragesPanel .league-mobile-stack .ob-money{font-size:12px;line-height:1.35}
+    #leagueAveragesPanel .league-mobile-card .league-rank{color:var(--color-text-secondary)}
+    #leagueAveragesPanel .odds-card-header{align-items:center}
+}

@@ -1,4 +1,4 @@
-<section id="leagueAveragesPanel" class="league-averages-panel" hidden aria-label="League Averages">
+<section id="leagueAveragesPanel" class="matches-section league-averages-panel" hidden aria-label="League Averages">
     <div class="toolbar league-averages-toolbar">
         <div class="toolbar-left">
             <div class="search-box">
@@ -11,15 +11,16 @@
             <label class="league-control"><span id="leagueSampleLabel">Min. samples (T-8)</span>
                 <select id="leagueAveragesMin" class="btn btn-today"><option value="0">All</option><option value="5">5+</option><option value="10">10+</option><option value="20">20+</option></select>
             </label>
+            <label class="league-control mobile-only"><span id="leagueSortLabel">Sort by</span><select id="leagueMobileSort" class="btn btn-today"><option value="24">T-24</option><option value="12">T-12</option><option value="8" selected>T-8</option><option value="4">T-4</option><option value="1">T-1</option></select></label>
         </div>
-        <div id="leagueAveragesCount" class="match-count" aria-live="polite"></div>
+        <div id="leagueAveragesCount" class="match-count desktop-only" aria-live="polite"><span class="mc-num" id="leagueCountNumber"></span><span class="mc-label" id="leagueCountLabel"></span></div>
     </div>
-    <div id="leagueAveragesMeta" class="league-averages-meta" aria-live="polite"></div>
     <div class="table-container league-averages-scroll">
-        <table class="matches-table league-averages-table">
-            <colgroup><col style="width:6%"><col style="width:26%"><col style="width:8%"><col span="5" style="width:12%"></colgroup>
+        <div class="match-card-list mobile-only" id="leagueAveragesCards"></div>
+        <table class="matches-table desktop-only league-averages-table">
+            <colgroup><col style="width:7%"><col style="width:25%"><col style="width:8%"><col span="5" style="width:12%"></colgroup>
             <thead><tr>
-                <th class="sortable" data-league-sort="rank" tabindex="0" role="columnheader" aria-sort="none"><span id="leagueRankHeader">Rank (T-8)</span><span class="sort-arrow"></span></th>
+                <th class="sortable" data-league-sort="rank" tabindex="0" role="columnheader" aria-sort="none"><span id="leagueRankHeader">Rank</span><span class="sort-arrow"></span></th>
                 <th class="sortable" data-league-sort="league" tabindex="0" role="columnheader" aria-sort="none"><span id="leagueNameHeader">League</span><span class="sort-arrow"></span></th>
                 <th class="sortable" data-league-sort="fixtures" tabindex="0" role="columnheader" aria-sort="none"><span id="leagueMatchesHeader">Matches</span><span class="sort-arrow"></span></th>
                 <th class="sortable" data-league-sort="24" tabindex="0" role="columnheader" aria-sort="none">T-24<span class="sort-arrow"></span></th>
@@ -31,4 +32,5 @@
             <tbody id="leagueAveragesBody"></tbody>
         </table>
     </div>
+    <div id="leagueAveragesMeta" class="league-averages-meta" aria-live="polite"></div>
 </section>
