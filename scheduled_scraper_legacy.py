@@ -29,7 +29,7 @@ from core.prematch_stall_recovery import should_exit_stale_prematch_loop
 print("[Source] Veri kaynağı: Betwatch API v1 (/football/prematch)")
 
 MAX_RETRIES = 3
-RETRY_DELAYS = [30, 60, 90]
+RETRY_DELAYS = [45, 90, 120]
 # Production may opt into 3-minute captures for the short T-72/T-60
 # 30-minute evidence windows. The canonical single master lease remains
 # unchanged and 180s is safely above Betwatch's 40s prematch rate limit.
@@ -203,7 +203,7 @@ def send_telegram(message: str, is_error: bool = False) -> bool:
         r = requests.post(url, data=data, timeout=10)
         return r.status_code == 200
     except Exception as e:
-        print(f"[Telegram] Hata: {e}")
+        print(f"[Telegram] Hata: {type(e).__name__}")
         return False
 
 
@@ -213,7 +213,7 @@ def send_alarm_engine_signal(supabase_url: str, supabase_key: str, match_count: 
     try:
         if fcntl is not None:
             lock_handle = open(_SIGNAL_LOCK_PATH, "a+", encoding="utf-8")
-            fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
+            fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
 
         if _is_recent_duplicate_signal(
             supabase_url,
@@ -359,14 +359,37 @@ def log_callback(message: str):
     print(f"[Scraper] {message}")
 
 
+def _notify_watchdog(ready=False):
+    if os.environ.get("NOTIFY_SOCKET"):
+        from base_signal_engine.systemd_watchdog import SystemdNotifier
+        notifier = SystemdNotifier()
+        if ready:
+            notifier.ready()
+        notifier.progressed()
+
+
+def _assert_write_lease():
+    if os.environ.get("SMARTXFLOW_FIXTURE_UID_AUTHORITATIVE_WRITE") == "true":
+        from core.prematch_atomic_lease import assert_prematch_write_lease
+        assert_prematch_write_lease()
+
+
 def run_with_retry(writer: SupabaseWriter) -> tuple:
     last_error = None
 
     for attempt in range(MAX_RETRIES):
         try:
             print(f"\n[Scrape] Deneme {attempt + 1}/{MAX_RETRIES}")
+            _assert_write_lease()
+            _notify_watchdog()
             rows = run_scrape(writer, logger_callback=log_callback)
-
+            stats = getattr(writer, "last_scrape_stats", {}) or {}
+            write_errors = int(stats.get("write_errors") or 0)
+            if (rows or stats.get("snapshot_attempted_count")) and (write_errors or getattr(writer, "last_write_errors", [])):
+                # Do not replay an append-only batch after a partial/unknown ACK.
+                return rows, "Kismi veya dogrulanmamis veritabani yazimi"
+            if rows and rows > 0 and int(stats.get("snapshot_count") or 0) <= 0:
+                return rows, "Dogrulanmis snapshot yok"
             if rows and rows > 0:
                 print(f"[Scrape] Başarılı: {rows} satır yazıldı")
                 return rows, None
@@ -443,7 +466,7 @@ def main():
 
     signal_ok = False
     if error:
-        send_telegram(f"SCRAPER HATA (3 retry sonrası):\n{error}", is_error=True)
+        send_telegram(f"SCRAPER HATA (tarama tamamlanamadi):\n{error}", is_error=True)
         update_heartbeat(supabase_url, supabase_key, "error", match_count, error[:200])
     else:
         history_errors = getattr(writer, "last_write_errors", [])
@@ -459,6 +482,7 @@ def main():
             )
         else:
             update_heartbeat(supabase_url, supabase_key, "active", match_count)
+        _assert_write_lease()
         signal_ok = send_alarm_engine_signal(
             supabase_url,
             supabase_key,
@@ -564,6 +588,7 @@ def _try_run_cleanup(supabase_url: str, supabase_key: str, last_cleanup_date_hol
 
 def run_loop():
     """Gated 3/5-minute prematch capture + 12-minute watchdog + guarded cleanup."""
+    _notify_watchdog(ready=True)
     cleanup_disabled = retention_cleanup_disabled()
     print(f"[Loop] Scraper {PREMATCH_INTERVAL_MINUTES} dakikada bir çalışacak")
     print(
@@ -606,6 +631,7 @@ def run_loop():
         print(f"[Loop] Son gerçek scrape {elapsed/60:.1f} dk önce, süre dolmuş - hemen çalışıyor")
 
     while True:
+        _notify_watchdog()
         try:
             main()
         except Exception as e:
@@ -641,14 +667,13 @@ def run_loop():
 
         if elapsed >= PREMATCH_WATCHDOG_SECONDS and not watchdog_alert_sent:
             elapsed_min = elapsed / 60
-            send_telegram(
+            watchdog_alert_sent = send_telegram(
                 f"<b>⚠️ SCRAPER UYARI</b>\n"
                 f"Prematch scraper <b>{elapsed_min:.0f} dakikadır</b> gerçek scrape_complete üretmiyor!\n"
                 f"Son başarılı: {last_successful_scrape.strftime('%H:%M UTC') if last_successful_scrape else 'Hiç'}",
                 is_error=True
             )
-            watchdog_alert_sent = True
-            print(f"[Watchdog] Telegram uyarısı gönderildi ({elapsed_min:.0f} dk)")
+            print(f"[Watchdog] Telegram delivery={watchdog_alert_sent} ({elapsed_min:.0f} dk)")
 
         # Do not abort during a source fetch, lease renewal, or unknown
         # database write. The authoritative atomic-lease wrapper has already
@@ -687,6 +712,7 @@ def run_loop():
                 f"\n[Loop] Yeni scrape_complete yok; "
                 f"{sleep_seconds:.0f} sn sonra master/recovery tekrar kontrol edilecek..."
             )
+        _notify_watchdog()
         time.sleep(max(1.0, sleep_seconds))
 
 

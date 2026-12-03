@@ -12,6 +12,14 @@ _TRUE = {"1", "true", "yes", "on"}
 _DEFAULT_LEASE_NAME = "prematch-production"
 _DEFAULT_TTL_SECONDS = 420
 _DEFAULT_LOCAL_LOCK = "/tmp/smartxflow_prematch_writer.lock"
+_active_lease_loss = None
+
+
+def assert_prematch_write_lease():
+    """Stop new writes after an unconfirmed lease renewal. No legacy fallback."""
+    if _active_lease_loss is not None and _active_lease_loss.is_set():
+        raise RuntimeError("prematch_lease_renewal_unconfirmed")
+
 
 
 def _authoritative_enabled() -> bool:
@@ -178,6 +186,7 @@ def install_authoritative_atomic_lease_guard(runtime_module) -> None:
         return original_check_master(supabase_url, supabase_key)
 
     def guarded_main():
+        global _active_lease_loss
         if not _authoritative_enabled():
             return original_main()
 
@@ -211,6 +220,8 @@ def install_authoritative_atomic_lease_guard(runtime_module) -> None:
         )
         state["lease_acquired"] = True
         stop_event = threading.Event()
+        lease_lost = threading.Event()
+        _active_lease_loss = lease_lost
 
         def renew_loop() -> None:
             interval = max(30, min(120, ttl // 3))
@@ -222,6 +233,7 @@ def install_authoritative_atomic_lease_guard(runtime_module) -> None:
                     ttl_seconds=ttl,
                 )
                 if not renewed.get("acquired"):
+                    lease_lost.set()
                     print(
                         "[AtomicLease] HATA — lease renewal failed; "
                         f"{renewed.get('error') or renewed}"
@@ -241,6 +253,7 @@ def install_authoritative_atomic_lease_guard(runtime_module) -> None:
             stop_event.set()
             renewer.join(timeout=1.0)
             state["lease_acquired"] = False
+            _active_lease_loss = None
             _release_local_lock(local_lock)
 
     runtime_module.check_master_status = guarded_check_master

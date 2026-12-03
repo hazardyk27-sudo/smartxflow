@@ -115,3 +115,16 @@ def test_atomic_guard_bypasses_racy_legacy_election_after_lease(monkeypatch, tmp
     assert runtime.main() is True
     assert observed == [(True, "atomic_db_lease")]
     assert legacy_checks == []
+
+def test_lost_lease_blocks_new_writes(monkeypatch):
+    import threading
+    e = threading.Event()
+    monkeypatch.setattr(lease,"_active_lease_loss",e)
+    lease.assert_prematch_write_lease()
+    e.set()
+    try:
+        lease.assert_prematch_write_lease()
+    except RuntimeError as exc:
+        assert str(exc) == "prematch_lease_renewal_unconfirmed"
+    else:
+        raise AssertionError("lost lease accepted")

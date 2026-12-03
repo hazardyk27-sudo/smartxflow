@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import requests
+from core.prematch_atomic_lease import assert_prematch_write_lease
 
 from core.fixture_identity_shadow import flush_staged_betwatch_identity_shadow
 from core.fixture_uid_dual_write import PREMATCH_CURRENT_TABLES
@@ -147,6 +148,7 @@ def _delete_stale_ids(writer, table: str, stale_ids: Iterable[int], logger=None)
         chunk = ids[start:start + DELETE_BATCH_SIZE]
         id_filter = ",".join(str(value) for value in chunk)
         url = f"{writer._rest_url(table)}?id=in.({id_filter})"
+        assert_prematch_write_lease()
         try:
             response = requests.delete(url, headers=writer._headers(), timeout=45)
         except requests.RequestException as exc:
@@ -361,6 +363,7 @@ def sync_current_table(writer, table: str, rows: List[Dict[str, Any]], logger=No
 
     existing_index = _read_current_index(writer, table, logger=logger)
 
+    assert_prematch_write_lease()
     upsert_ok = _upsert_current_rows(writer, table, clean_rows)
     if not upsert_ok:
         message = f"{table}: current UPSERT başarısız; prune iptal"

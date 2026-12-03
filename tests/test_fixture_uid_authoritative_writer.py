@@ -207,3 +207,24 @@ def test_provider_writer_migration_retires_hash_uniqueness_but_keeps_hash_index(
     assert "fixture_source_ids_betwatch_fixture_uid_uidx" in sql
     assert "record_betwatch_fixture_batch_v2" in sql
     assert "fixture_uid set not null" in sql
+
+def test_quarantine_isolates_both_collision_kinds_and_preserves_rematches():
+    from core.fixture_uid_authoritative_writer import isolate_ambiguous_provider_events
+    a = _match("a", "2026-10-06T18:00:00Z")
+    b = _match("b", "2026-10-06T18:00:00+00:00")
+    c = _match("a", "2026-10-07T18:00:00Z")
+    d = _match("d", "2026-10-07T18:00:00Z")
+    safe1 = _match("ok-1", "2026-11-06T18:00:00Z")
+    safe2 = _match("ok-2", "2026-12-06T18:00:00Z")
+    safe, rejected = isolate_ambiguous_provider_events([a,b,c,d,safe1,safe2])
+    assert rejected == ["a","b","d"]
+    assert safe == [safe1,safe2]
+    rows, stats = build_betwatch_fixture_rpc_rows(safe)
+    assert stats["error"] is None and len(rows) == 2
+
+def test_quarantine_all_ambiguous_events():
+    from core.fixture_uid_authoritative_writer import isolate_ambiguous_provider_events
+    safe, rejected = isolate_ambiguous_provider_events([
+        _match("a", "2026-10-06T18:00:00Z"),
+        _match("b", "2026-10-06T18:00:00Z")])
+    assert safe == [] and rejected == ["a","b"]

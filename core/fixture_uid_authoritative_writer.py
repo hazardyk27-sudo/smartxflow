@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
 import requests
+from core.prematch_atomic_lease import assert_prematch_write_lease
 
 from core.fixture_identity_payload_stage import clear_betwatch_authoritative_payload
 from core.fixture_identity_shadow import clear_betwatch_identity_stage
@@ -103,6 +104,36 @@ def build_betwatch_fixture_rpc_rows(
     return rows, stats
 
 
+def isolate_ambiguous_provider_events(matches):
+    """Quarantine every event in an ambiguous identity group, never pick a winner.
+
+    Keep the strict RPC builder as a second guard. Invalid/missing identity
+    remains fail-closed; only explicitly proven collision groups are isolated.
+    """
+    by_event = {}
+    by_physical = {}
+    for match in matches:
+        identity = extract_betwatch_identity(match)
+        teams = match.get("teams") or {}
+        if identity is None or not isinstance(teams, Mapping):
+            continue
+        event = _text(identity.event_id)
+        physical = (canonicalize_league_name(match.get("league")),
+                    _text(teams.get("v1")), _text(teams.get("v2")),
+                    _kickoff(match.get("kickoff")))
+        if event and all(physical):
+            by_event.setdefault(event, set()).add(physical)
+            by_physical.setdefault(physical, set()).add(event)
+    rejected = {e for e, keys in by_event.items() if len(keys) > 1}
+    for events in by_physical.values():
+        if len(events) > 1:
+            rejected.update(events)
+    # An ID involved in any ambiguous group is excluded everywhere.
+    safe = [m for m in matches
+            if _text(getattr(extract_betwatch_identity(m), "event_id", "")) not in rejected]
+    return safe, sorted(rejected)
+
+
 def _install_physical_provider_context(
     writer: Any,
     matches: Sequence[Mapping[str, Any]],
@@ -197,6 +228,7 @@ def write_provider_authoritative_fixture_batch(
     }
 
     def submit(batch):
+        assert_prematch_write_lease()
         try:
             response = request_post(
                 rpc_url,

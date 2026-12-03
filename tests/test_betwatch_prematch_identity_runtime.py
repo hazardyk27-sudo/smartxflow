@@ -183,3 +183,60 @@ def test_same_day_distinct_kickoffs_are_not_deduped(monkeypatch):
         "2026-10-06T12:00:00+00:00",
         "2026-10-06T20:00:00+00:00",
     }
+
+def test_runtime_quarantines_collision_before_any_market_write(monkeypatch):
+    module = _load_module()
+    bad1 = _match(1001, "2026-10-06T12:00:00+00:00", with_market=True)
+    bad2 = _match(1002, "2026-10-06T12:00:00+00:00", with_market=True)
+    good = _match(1003, "2026-10-06T20:00:00+00:00", with_market=True)
+    _patch_common(module, monkeypatch, [bad1,bad2,good])
+    monkeypatch.setenv("SMARTXFLOW_FIXTURE_UID_AUTHORITATIVE_WRITE", "true")
+    def fake_write(writer, matches, **kwargs):
+        assert matches == [good]
+        return {"error":None,"received_count":1}
+    monkeypatch.setattr(module,"write_provider_authoritative_fixture_batch",fake_write)
+    monkeypatch.setattr(module,"attach_provider_fixture_uids_to_snapshots",
+                        lambda *args, **kwargs: {"error":None})
+    writer = FakeWriter()
+    assert module.run_scrape_betwatch(writer) > 0
+    assert writer.last_scrape_stats["quarantined_event_ids"] == ["1001","1002"]
+    assert writer.last_scrape_stats["match_count"] == 1
+    assert all(r["date"] == good["kickoff"] for _, rows, _ in writer.history_calls for r in rows)
+
+def test_all_quarantined_never_prunes_current(monkeypatch):
+    module = _load_module()
+    _patch_common(module, monkeypatch, [
+        _match(1001,"2026-10-06T12:00:00+00:00"),
+        _match(1002,"2026-10-06T12:00:00+00:00")])
+    monkeypatch.setenv("SMARTXFLOW_FIXTURE_UID_AUTHORITATIVE_WRITE", "true")
+    def forbidden(*args,**kwargs):
+        raise AssertionError("must not write or prune")
+    monkeypatch.setattr(module,"write_provider_authoritative_fixture_batch",forbidden)
+    monkeypatch.setattr(module,"sync_current_table",forbidden)
+    writer = FakeWriter()
+    assert module.run_scrape_betwatch(writer) == 0
+    assert writer.last_scrape_stats["write_errors"] == 1
+    assert not writer.history_calls and not writer.snapshot_calls
+
+def test_malformed_rows_do_not_block_safe_events(monkeypatch):
+    module = _load_module()
+    good = _match(1003, "2026-10-06T20:00:00+00:00", with_market=True)
+    malformed = _match(1001, "not-a-time", with_market=True)
+    bad = _match(1002, "2026-10-06T12:00:00+00:00", with_market=True)
+    bad["markets"][0]["runners"][0]["volume"] = "bad"
+    safe, count, ids = module.sanitize_prematch_payload([good, None, malformed, bad])
+    assert safe == [good] and count == 3 and ids == ["1001", "1002"]
+
+def test_snapshot_failed_never_counted_as_written(monkeypatch):
+    module = _load_module()
+    good = _match(1003,"2026-10-06T20:00:00+00:00",with_market=True)
+    _patch_common(module,monkeypatch,[good])
+    monkeypatch.setenv("SMARTXFLOW_FIXTURE_UID_AUTHORITATIVE_WRITE","true")
+    monkeypatch.setattr(module,"write_provider_authoritative_fixture_batch",lambda *a,**k: {"error":None,"received_count":1})
+    monkeypatch.setattr(module,"attach_provider_fixture_uids_to_snapshots",lambda *a,**k: {"error":None})
+    writer = FakeWriter()
+    writer.insert_snapshots = lambda *a,**k: False
+    assert module.run_scrape_betwatch(writer) > 0
+    assert writer.last_scrape_stats["snapshot_count"] == 0
+    assert writer.last_scrape_stats["snapshot_attempted_count"] == 3
+    assert writer.last_scrape_stats["write_errors"] == 1

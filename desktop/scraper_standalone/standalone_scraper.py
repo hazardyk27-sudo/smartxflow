@@ -493,6 +493,9 @@ class SupabaseWriter:
             last_error = ""
 
             for attempt in range(self.HISTORY_RETRIES):
+                if os.environ.get("SMARTXFLOW_FIXTURE_UID_AUTHORITATIVE_WRITE") == "true":
+                    from core.prematch_atomic_lease import assert_prematch_write_lease
+                    assert_prematch_write_lease()
                 resp = None
                 try:
                     headers = self._headers()
@@ -631,6 +634,41 @@ class SupabaseWriter:
             log(f"  [FIXTURES UPSERT ERR] {e}")
             return False
     
+    def verify_prematch_snapshot_batch(self, snapshots: List[Dict[str, Any]]) -> bool:
+        """Read back exact observed UID/market/side multiplicity, without replay."""
+        from collections import Counter
+        if not snapshots:
+            return False
+        at = snapshots[0].get("scraped_at_utc")
+        if not at or any(r.get("scraped_at_utc") != at for r in snapshots):
+            return False
+        def key(row):
+            return tuple(str(row.get(k) or "") for k in ("fixture_uid","market","selection"))
+        expected = Counter(key(row) for row in snapshots)
+        actual = Counter()
+        page_size = 500
+        try:
+            for offset in range(0, len(snapshots) + page_size, page_size):
+                response = requests.get(
+                    self._rest_url("moneyway_snapshots"), headers=self._headers(),
+                    params={"select":"fixture_uid,market,selection",
+                            "scraped_at_utc":"eq." + str(at), "order":"id.asc",
+                            "limit":page_size,"offset":offset},
+                    timeout=15, verify=SSL_VERIFY)
+                if response.status_code != 200:
+                    return False
+                rows = response.json()
+                if not isinstance(rows,list):
+                    return False
+                actual.update(key(row) for row in rows)
+                if sum(actual.values()) > len(snapshots):
+                    return False
+                if len(rows) < page_size:
+                    return actual == expected and all(k[0] for k in actual)
+        except Exception:
+            return False
+        return False
+
     def insert_snapshots(self, table: str, snapshots: List[Dict[str, Any]]) -> bool:
         """Snapshot tablosuna INSERT - match_id_hash dahil"""
         if not snapshots:

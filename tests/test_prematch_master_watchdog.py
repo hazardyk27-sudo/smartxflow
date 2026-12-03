@@ -236,3 +236,24 @@ def test_expired_seven_minute_lease_allows_failover(monkeypatch):
 
     assert is_master is True
     assert reason == "i_am_master"
+
+def test_partial_write_never_emits_success_marker(monkeypatch):
+    mod = _load_scheduled_scraper(monkeypatch)
+    monkeypatch.delenv("SMARTXFLOW_FIXTURE_UID_AUTHORITATIVE_WRITE",raising=False)
+    class Writer:
+        def __init__(self,*a,**k):
+            self.last_scrape_stats = {"match_count":10,"snapshot_count":0,"write_errors":1}
+            self.last_write_errors = ["snapshot write unknown"]
+    monkeypatch.setenv("SUPABASE_URL","https://example.invalid")
+    monkeypatch.setenv("SUPABASE_ANON_KEY","test")
+    monkeypatch.setattr(mod,"SupabaseWriter",Writer)
+    monkeypatch.setattr(mod,"check_master_status",lambda *a:(True,"test"))
+    scrape = Mock(return_value=10)
+    monkeypatch.setattr(mod,"run_scrape",scrape)
+    signal = Mock()
+    monkeypatch.setattr(mod,"send_alarm_engine_signal",signal)
+    monkeypatch.setattr(mod,"send_telegram",Mock(return_value=True))
+    monkeypatch.setattr(mod,"update_heartbeat",Mock(return_value=True))
+    assert mod.main() is False
+    signal.assert_not_called()
+    assert scrape.call_count == 1

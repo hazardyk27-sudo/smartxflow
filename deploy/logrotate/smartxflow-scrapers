@@ -1,0 +1,11 @@
+/opt/smartxflow/logs/scraper.log /opt/smartxflow/logs/live.log {
+    daily
+    maxsize 100M
+    rotate 7
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su smartxflow smartxflow
+}

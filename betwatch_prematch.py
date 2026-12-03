@@ -16,8 +16,11 @@ sys.path.insert(0, os.path.join(_ROOT, "desktop", "scraper_standalone"))
 sys.path.insert(0, os.path.join(_ROOT, "scraper_standalone"))
 
 from core.current_table_sync import sync_current_table
+from core.prematch_atomic_lease import assert_prematch_write_lease
 from core.fixture_identity_v2 import extract_betwatch_identity
-from core.fixture_uid_authoritative_writer import write_provider_authoritative_fixture_batch
+from core.fixture_uid_authoritative_writer import (
+    write_provider_authoritative_fixture_batch, isolate_ambiguous_provider_events,
+)
 from core.fixture_uid_dual_write import attach_fixture_uids_to_snapshots
 from core.fixture_uid_snapshot_authoritative import attach_provider_fixture_uids_to_snapshots
 from core.hash_utils import make_match_id_hash
@@ -348,6 +351,70 @@ def _build_do_btts(home, away, league, date, runners_by_sel, prev: dict) -> dict
 
 # ── Main scrape function ──────────────────────────────────────────────────────
 
+def sanitize_prematch_payload(matches):
+    """Reject malformed events without losing the other fixtures in the feed."""
+    clean, rejected, bad_ids = [], 0, set()
+    for match in matches:
+        identity = extract_betwatch_identity(match)
+        event_id = str(identity.event_id) if identity else ""
+        try:
+            if not isinstance(match, dict) or not identity:
+                raise ValueError("missing identity")
+            teams = match.get("teams")
+            if not isinstance(teams, dict):
+                raise ValueError("invalid teams")
+            for value in (teams.get("v1"), teams.get("v2"), match.get("league")):
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError("invalid identity fields")
+            if not isinstance(match.get("match_id"), (str, int)) or isinstance(match.get("match_id"), bool):
+                raise ValueError("invalid event id")
+            ko = datetime.fromisoformat(match.get("kickoff").replace("Z", "+00:00"))
+            if ko.tzinfo is None:
+                raise ValueError("naive kickoff")
+            markets = match.get("markets")
+            if markets is None:
+                markets = []
+            if not isinstance(markets, list):
+                raise ValueError("invalid market list")
+            for market in markets:
+                if not isinstance(market, dict) or not isinstance(market.get("name"), str):
+                    raise ValueError("invalid market")
+                runners = market.get("runners")
+                if runners is None:
+                    runners = []
+                if not isinstance(runners, list) or any(
+                    not isinstance(r, dict) or (r.get("name") is not None and not isinstance(r.get("name"), str))
+                    for r in runners
+                ):
+                    raise ValueError("invalid runners")
+                for r in runners:
+                    for field in ("odd", "volume"):
+                        v = r.get(field)
+                        if v is not None and v != "":
+                            try:
+                                n = float(v)
+                                if not math.isfinite(n) or n < 0:
+                                    raise ValueError("invalid quote")
+                            except (ValueError, TypeError, OverflowError):
+                                # Reject rather than invent a numeric price/volume.
+                                raise ValueError("invalid quote")
+        except (ValueError, TypeError, AttributeError, OverflowError):
+            rejected += 1
+            if event_id:
+                bad_ids.add(event_id)
+            continue
+        clean.append(match)
+    unique = {}
+    for m in clean:
+        eid = str(extract_betwatch_identity(m).event_id)
+        if eid in unique and unique[eid] != m:
+            bad_ids.add(eid)
+        else:
+            unique.setdefault(eid, m)
+    safe = [m for eid, m in unique.items() if eid not in bad_ids]
+    return safe, rejected + len(clean) - len(safe), sorted(bad_ids)
+
+
 def run_scrape_betwatch(writer: SupabaseWriter, logger_callback=None) -> int:
     """
     Betwatch API v1 prematch → Supabase.
@@ -388,6 +455,16 @@ def run_scrape_betwatch(writer: SupabaseWriter, logger_callback=None) -> int:
         return 0
 
     _log(f"[BW-Pre] {len(matches)} maç alındı")
+    malformed_count = 0
+    malformed_ids = []
+    if uid_first:
+        matches, malformed_count, malformed_ids = sanitize_prematch_payload(matches)
+        if malformed_count:
+            _log(f"[BW-Pre] MALFORMED QUARANTINE — rows={malformed_count} events={','.join(malformed_ids)}")
+        if not matches:
+            writer.last_write_errors.append("prematch_no_valid_payload_rows")
+            writer.last_scrape_stats.update(write_errors=1, malformed_rows=malformed_count)
+            return 0
 
     # The provider may list the fixture 4+ days ahead but omit every
     # runner's price/money. Persist a truthful KPI in this successful scrape
@@ -410,7 +487,22 @@ def run_scrape_betwatch(writer: SupabaseWriter, logger_callback=None) -> int:
     # Provider-authoritative mode writes physical fixture identity first. Any
     # identity/RPC failure aborts before market/current/history/snapshot writes so
     # the runtime cannot silently split between UID and legacy-hash authority.
+    quarantined_event_ids = list(malformed_ids)
     if uid_first:
+        original_count = len(matches)
+        matches, collision_ids = isolate_ambiguous_provider_events(matches)
+        quarantined_event_ids = sorted(set(quarantined_event_ids) | set(collision_ids))
+        if collision_ids:
+            _log("[BW-Pre] UID QUARANTINE — "
+                 f"excluded_rows={original_count - len(matches)} "
+                 f"events={','.join(collision_ids)}")
+        if not matches:
+            writer.last_write_errors.append("fixture_uid_authoritative:all_events_quarantined")
+            writer.last_scrape_stats.update(match_count=0, scraped_at_utc=scraped_at_utc,
+                                           write_errors=1, quarantined_event_ids=quarantined_event_ids)
+            _log("[BW-Pre] HATA — no safe fixture remains; no current/history writes")
+            return 0
+        assert_prematch_write_lease()
         fixture_uid_stats = write_provider_authoritative_fixture_batch(
             writer,
             matches,
@@ -440,6 +532,13 @@ def run_scrape_betwatch(writer: SupabaseWriter, logger_callback=None) -> int:
                 f"skipped={original_count - len(matches)} "
                 f"events={','.join(sorted(rejected_event_ids))}"
             )
+        quarantined_event_ids = sorted(set(quarantined_event_ids) | rejected_event_ids)
+        if not matches:
+            writer.last_write_errors.append("fixture_uid_authoritative:all_events_quarantined")
+            writer.last_scrape_stats.update(match_count=0, scraped_at_utc=scraped_at_utc,
+                                           write_errors=1, quarantined_event_ids=quarantined_event_ids)
+            _log("[BW-Pre] HATA — no safe fixture remains after RPC; no current/history writes")
+            return 0
         _log(
             "[BW-Pre] UID-authoritative fixtures OK — "
             f"received={fixture_uid_stats.get('received_count', 0)} "
@@ -701,12 +800,34 @@ def run_scrape_betwatch(writer: SupabaseWriter, logger_callback=None) -> int:
             snapshot.pop("_fixture_source_event_id", None)
         _attach_snapshot_fixture_uids(writer, all_snapshots, logger=_log)
 
+    acknowledged_snapshots = 0
+    if all_snapshots:
+        assert_prematch_write_lease()
+        ok = writer.insert_snapshots("moneyway_snapshots", all_snapshots)
+        verify_batch = getattr(writer, "verify_prematch_snapshot_batch", None)
+        if uid_first and callable(verify_batch):
+            # An uncertain POST may already have committed. Read back before
+            # deciding failure; never blindly re-POST the same observation.
+            ok = verify_batch(all_snapshots)
+            _log(f"[BW-Pre] Snapshot readback {'OK' if ok else 'UNCONFIRMED'} — expected={len(all_snapshots)}")
+        tag = "OK" if ok else "HATA"
+        _log(f"[BW-Pre]   [{tag}] moneyway_snapshots: {len(all_snapshots)}")
+        if ok:
+            acknowledged_snapshots = len(all_snapshots)
+        else:
+            write_errors += 1
+            writer.last_write_errors.append("moneyway_snapshots:write_unconfirmed")
+
     for tbl, rows in WRITE_PLAN:
+        assert_prematch_write_lease()
         hist_tbl = HISTORY_TABLE[tbl]
         ok_main = sync_current_table(writer, tbl, rows, logger=_log)
         ok_hist = True
-        if rows:
+        if rows and ok_main:
+            assert_prematch_write_lease()
             ok_hist = writer.append_history(hist_tbl, rows, scraped_at)
+        elif rows:
+            ok_hist = False
         else:
             _log(f"[BW-Pre]   [Current] {tbl}: feed boş; current set temizlendi, history korunuyor")
 
@@ -727,28 +848,26 @@ def run_scrape_betwatch(writer: SupabaseWriter, logger_callback=None) -> int:
             f"invalid_fields={quality['invalid_fields']} "
             f"duplicate_sides={quality['duplicate_sides']}"
         )
-    if all_snapshots:
-        ok = writer.insert_snapshots("moneyway_snapshots", all_snapshots)
-        tag = "OK" if ok else "HATA"
-        _log(f"[BW-Pre]   [{tag}] moneyway_snapshots: {len(all_snapshots)}")
-        if not ok:
-            write_errors += 1
 
     writer.last_scrape_stats = {
         "match_count": len(all_fixtures),
-        "snapshot_count": len(all_snapshots),
+        "snapshot_count": acknowledged_snapshots,
+        "snapshot_attempted_count": len(all_snapshots),
+        "malformed_rows": malformed_count,
         "row_count": total_rows,
         "scraped_at_utc": scraped_at_utc,
         "write_errors": write_errors,
         "fixture_identity_mode": identity_mode,
         "legacy_hash_collision_groups": legacy_hash_collision_groups,
+        "quarantined_event_ids": quarantined_event_ids,
+        "quarantined_event_count": len(quarantined_event_ids),
         "snapshot_quality": snapshot_quality,
         "early_provider_coverage": early_source,
     }
 
     _log(
         f"[BW-Pre] Tamamlandı — {total_rows} satır, "
-        f"{len(all_fixtures)} fixture, {len(all_snapshots)} snapshot, "
+        f"{len(all_fixtures)} fixture, {acknowledged_snapshots} snapshot, "
         f"{write_errors} hata, identity={identity_mode}"
     )
     return total_rows

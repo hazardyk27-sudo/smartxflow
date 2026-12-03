@@ -1,0 +1,16 @@
+[Unit]
+Description=SmartXFlow independent prematch snapshot and completion freshness watch
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=smartxflow
+Group=smartxflow
+WorkingDirectory=/opt/smartxflow
+EnvironmentFile=/opt/smartxflow/.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+StateDirectory=smartxflow-prematch-health
+StateDirectoryMode=0700
+ExecStart=/opt/smartxflow/venv/bin/python -m scripts.prematch_health_watch
+TimeoutStartSec=55
+NoNewPrivileges=true

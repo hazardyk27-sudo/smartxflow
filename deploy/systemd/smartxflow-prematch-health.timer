@@ -1,0 +1,11 @@
+[Unit]
+Description=Check SmartXFlow prematch health every minute
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=smartxflow-prematch-health.service
+
+[Install]
+WantedBy=timers.target
