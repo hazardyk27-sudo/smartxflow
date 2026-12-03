@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily isolated SmartXFlow preview league aggregate refresh
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Europe/Istanbul
+Persistent=true
+Unit=smartxflow-preview-league-refresh.service
+
+[Install]
+WantedBy=timers.target

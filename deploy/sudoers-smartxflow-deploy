@@ -12,13 +12,17 @@ Cmnd_Alias SXF_UNIT_INSTALL = \
     /usr/bin/install -m 0644 /opt/smartxflow/deploy/systemd/smartxflow-learning-archive-prematch.service /etc/systemd/system/smartxflow-learning-archive-prematch.service, \
     /usr/bin/install -m 0644 /opt/smartxflow/deploy/systemd/smartxflow-learning-archive-prematch.timer /etc/systemd/system/smartxflow-learning-archive-prematch.timer, \
     /usr/bin/install -m 0644 /opt/smartxflow/deploy/systemd/smartxflow-learning-archive-postmatch.service /etc/systemd/system/smartxflow-learning-archive-postmatch.service, \
-    /usr/bin/install -m 0644 /opt/smartxflow/deploy/systemd/smartxflow-learning-archive-postmatch.timer /etc/systemd/system/smartxflow-learning-archive-postmatch.timer
+    /usr/bin/install -m 0644 /opt/smartxflow/deploy/systemd/smartxflow-learning-archive-postmatch.timer /etc/systemd/system/smartxflow-learning-archive-postmatch.timer, \
+    /usr/bin/install -m 0644 /opt/smartxflow/deploy/systemd/smartxflow-league-averages.service /etc/systemd/system/smartxflow-league-averages.service, \
+    /usr/bin/install -m 0644 /opt/smartxflow/deploy/systemd/smartxflow-league-averages.timer /etc/systemd/system/smartxflow-league-averages.timer
 
 Cmnd_Alias SXF_SYSTEMD_MUTATE = \
     /bin/systemctl daemon-reload, \
     /bin/systemctl enable smartxflow-web.service smartxflow-scraper.service smartxflow-alarm.service smartxflow-live.service smartxflow-poly.service smartxflow-learning-archive-prematch.timer smartxflow-learning-archive-postmatch.timer, \
     /bin/systemctl enable --now smartxflow-learning-archive-prematch.timer, \
     /bin/systemctl enable --now smartxflow-learning-archive-postmatch.timer, \
+    /bin/systemctl enable --now smartxflow-league-averages.timer, \
+    /bin/systemctl start smartxflow-league-averages.service, \
     /bin/systemctl start smartxflow-learning-archive-prematch.service, \
     /bin/systemctl start smartxflow-learning-archive-postmatch.service, \
     /bin/systemctl restart smartxflow-web, \

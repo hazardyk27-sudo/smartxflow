@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import threading
 from zoneinfo import ZoneInfo
 
 import requests
@@ -29,6 +30,8 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 HASH = re.compile(r"^[0-9a-f]{64}$")
 SCORE = re.compile(r"^(\d+)\s*-\s*(\d+)$")
 SCHEMA = "SXF_LEAGUE_AVERAGES_V1"
+_snapshot_lock = threading.Lock()
+_snapshot_cache = {}
 
 
 def instant(value):
@@ -225,7 +228,7 @@ def get_bytes(repo, ref, path, maximum=20_000_000):
     return bytes(out)
 
 
-def atomic_json(path, value):
+def atomic_json(path, value, mode=0o640):
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=path.parent)
     try:
@@ -233,7 +236,7 @@ def atomic_json(path, value):
             json.dump(value, f, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
             f.flush()
             os.fsync(f.fileno())
-        os.chmod(tmp, 0o640)
+        os.chmod(tmp, mode)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
@@ -248,7 +251,44 @@ def decompress(payload, maximum=120_000_000):
     return raw
 
 
-def refresh_volumes(state=STATE_DIR, as_of=None, seed=None):
+def read_cached_day(file, fingerprint, version):
+    try:
+        value = json.loads(file.read_text(encoding="utf-8"))
+        if value.get("source_checksum") == fingerprint and value.get("version") == version and isinstance(value.get("rows"), list):
+            return value["rows"]
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return None
+
+
+def prune_cache(directory, keep, pattern):
+    """Only remove superseded, owned cache filenames after a successful publication."""
+    if not directory.is_dir():
+        return
+    for file in directory.iterdir():
+        if file.name not in keep and re.fullmatch(pattern, file.name) and file.is_file() and not file.is_symlink():
+            try:
+                file.unlink()
+            except OSError:
+                # Cache cleanup is best-effort; never invalidate the published snapshot.
+                pass
+
+
+def signal_blob_ids(ref, root):
+    if not SHA.fullmatch(ref):
+        raise ValueError("invalid source commit")
+    response = requests.get(f"https://api.github.com/repos/{SXF}/git/trees/{ref}",
+                            params={"recursive": "1"}, timeout=(8, 35))
+    response.raise_for_status()
+    tree = response.json()
+    if tree.get("truncated") is not False:
+        raise ValueError("incomplete signal archive tree")
+    return {entry["path"]: entry["sha"] for entry in tree["tree"]
+            if entry.get("type") == "blob" and entry["path"].startswith(root + "/days/")
+            and SHA.fullmatch(entry["sha"])}
+
+
+def refresh_volumes(state=STATE_DIR, as_of=None, seed=None, public_snapshot=False):
     as_of = as_of or (datetime.now(TR).date() - timedelta(days=1))
     ref = head(CAPITALE, "main")
     idx = json.loads(get_bytes(CAPITALE, ref, "archive/pratik_arsiv/index.json"))
@@ -262,10 +302,9 @@ def refresh_volumes(state=STATE_DIR, as_of=None, seed=None):
         if not HASH.fullmatch(digest):
             raise ValueError("invalid archive checksum")
         file = state / "days" / (day + "-" + digest + ".json")
-        if file.exists():
-            value = json.loads(file.read_text())
-            if value.get("source_checksum") == digest and value.get("version") == 2:
-                return day, value["rows"]
+        cached = read_cached_day(file, digest, 2)
+        if cached is not None:
+            return day, cached
         path = f"archive/{day.replace('-', '/')}/05_pratik_arsiv/checkpoints.jsonl.gz"
         raw = None
         if seed and (seed / path).is_file():
@@ -292,38 +331,85 @@ def refresh_volumes(state=STATE_DIR, as_of=None, seed=None):
              "as_of": as_of.isoformat(), "archive_first_day": min(days), "archive_last_day": last,
              "archive_days": len(days), "checkpoint_hours": list(CHECKPOINTS),
              "windows": volume_aggregates(days, as_of)}
-    atomic_json(old, value)
+    atomic_json(old, value, mode=0o644 if public_snapshot else 0o640)
+    keep = {entry["date"] + "-" + entry["checksums"]["checkpoints"] + ".json" for entry in entries}
+    prune_cache(state / "days", keep, r"\d{4}-\d{2}-\d{2}-[0-9a-f]{64}\.json")
     return value
 
 
-def refresh_performance(state=STATE_DIR, as_of=None):
+def refresh_performance(state=STATE_DIR, as_of=None, public_snapshot=False):
     as_of = as_of or (datetime.now(TR).date() - timedelta(days=1))
     ref = head(SXF, "learning-archive")
     root = "learning_archive_data/signal_engine_performance"
     index = json.loads(get_bytes(SXF, ref, root + "/index.json"))
     if index.get("schema_version") != "SXF_SIGNAL_PERFORMANCE_DAY_V1":
         raise ValueError("unsupported signal archive")
-    days = [day for day in index["days"] if date.fromisoformat(day) <= as_of]
+    days = sorted(day for day in index["days"] if date.fromisoformat(day) <= as_of)
+    if not days:
+        raise ValueError("empty signal archive")
+    blobs = signal_blob_ids(ref, root)
+    paths = {day: f"{root}/days/{day.replace('-', '/')}.jsonl.gz" for day in days}
+    if any(path not in blobs for path in paths.values()):
+        raise ValueError("missing signal archive blob")
+
     def load_day(day):
-        path = f"{root}/days/{day.replace('-', '/')}.jsonl.gz"
-        raw = decompress(get_bytes(SXF, ref, path))
-        return canonical_signals([json.loads(line) for line in raw.splitlines() if line.strip()])
+        path = paths[day]
+        digest = blobs[path]
+        file = state / "signal-days" / (day + "-" + digest + ".json")
+        cached = read_cached_day(file, digest, 1)
+        if cached is not None:
+            return cached
+        payload = get_bytes(SXF, ref, path)
+        # Git object identity, not a mutable date/size heuristic.
+        actual = hashlib.sha1(b"blob " + str(len(payload)).encode() + b"\0" + payload).hexdigest()
+        if actual != digest:
+            raise ValueError("signal blob checksum mismatch: " + day)
+        rows = canonical_signals([json.loads(line) for line in decompress(payload).splitlines() if line.strip()])
+        atomic_json(file, {"version": 1, "source_checksum": digest, "rows": rows})
+        return rows
+
     with ThreadPoolExecutor(max_workers=4) as pool:
-        batches = list(pool.map(load_day, sorted(days)))
+        batches = list(pool.map(load_day, days))
     rows = [r for batch in batches for r in batch]
     value = {"schema": "SXF_LEAGUE_SIGNAL_PERFORMANCE_V1", "source_commit": ref,
              "updated_at_utc": datetime.now(timezone.utc).isoformat(), "as_of": as_of.isoformat(),
              "archive_first_day": min(days) if days else None, "archive_last_day": max(days) if days else None,
              "source": "canonical on-time eligible runtime signals; excludes research-only history",
              "leagues": performance_aggregates(rows)}
-    atomic_json(state / "performance.json", value)
+    old = state / "performance.json"
+    if old.is_file() and (json.loads(old.read_text()).get("archive_last_day") or "") > max(days):
+        raise ValueError("signal archive regression; retain previous snapshot")
+    atomic_json(old, value, mode=0o644 if public_snapshot else 0o640)
+    keep = {day + "-" + blobs[path] + ".json" for day, path in paths.items()}
+    prune_cache(state / "signal-days", keep, r"\d{4}-\d{2}-\d{2}-[0-9a-f]{40}\.json")
     return value
+
+
+def cached_snapshot(path):
+    """One parsed immutable snapshot per process, invalidated on atomic replacement."""
+    path = Path(path).resolve()
+    def signature(st):
+        return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns
+    with _snapshot_lock:
+        key = signature(path.stat())
+        cached = _snapshot_cache.get(path)
+        if cached and cached[0] == key:
+            return cached[1]
+        with path.open(encoding="utf-8") as stream:
+            key = signature(os.fstat(stream.fileno()))
+            value = json.load(stream)
+        if value.get("schema") != SCHEMA or not isinstance(value.get("windows"), dict):
+            raise ValueError("invalid snapshot")
+        if len(_snapshot_cache) >= 8:
+            _snapshot_cache.clear()
+        _snapshot_cache[path] = (key, value)
+        return value
 
 
 def load_window(window, state=STATE_DIR):
     if str(window) not in {str(w) for w in WINDOWS}:
         raise ValueError("invalid window")
-    v = json.loads((state / "averages.json").read_text(encoding="utf-8"))
+    v = cached_snapshot(state / "averages.json")
     if v.get("schema") != SCHEMA:
         raise ValueError("invalid snapshot")
     return {k: v[k] for k in ("schema", "source_commit", "updated_at_utc", "as_of", "archive_first_day",

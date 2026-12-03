@@ -1,0 +1,29 @@
+[Unit]
+Description=SmartXFlow isolated preview league aggregate refresh
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/smartxflow-preview/scripts/refresh_league_averages.py
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=smartxflow
+Group=smartxflow
+WorkingDirectory=/opt/smartxflow-preview
+StateDirectory=smartxflow-preview-league-refresh
+StateDirectoryMode=0755
+ExecStart=/opt/smartxflow/venv/bin/python /opt/smartxflow-preview/scripts/refresh_league_averages.py --state /var/lib/smartxflow-preview-league-refresh --public-snapshot
+TimeoutStartSec=900
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0027
+Nice=10
+CPUWeight=25
+IOWeight=25
+MemoryMax=384M
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/opt/smartxflow/.env
+Restart=on-failure
+RestartSec=15min

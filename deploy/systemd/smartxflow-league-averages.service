@@ -3,6 +3,8 @@ Description=SmartXFlow daily read-only league aggregates
 After=network-online.target
 Wants=network-online.target
 ConditionPathExists=/opt/smartxflow/scripts/refresh_league_averages.py
+StartLimitIntervalSec=1h
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
@@ -16,3 +18,11 @@ TimeoutStartSec=900
 NoNewPrivileges=true
 PrivateTmp=true
 UMask=0027
+Nice=10
+CPUWeight=25
+IOWeight=25
+MemoryMax=384M
+ProtectSystem=strict
+ProtectHome=yes
+Restart=on-failure
+RestartSec=15min
