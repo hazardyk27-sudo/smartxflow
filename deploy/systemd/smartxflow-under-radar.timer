@@ -1,0 +1,11 @@
+[Unit]
+Description=Observe due UNDER RADAR checkpoints every five minutes
+
+[Timer]
+OnCalendar=*-*-* *:2/5:00
+AccuracySec=15s
+Persistent=false
+Unit=smartxflow-under-radar.service
+
+[Install]
+WantedBy=timers.target

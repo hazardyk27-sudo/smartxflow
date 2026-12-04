@@ -7936,6 +7936,8 @@ def base_signal_feed_api():
         result = source.read(first, days=21)
         from draw_flow_preview import merge_production_feed
         result = merge_production_feed(result, first.isoformat())
+        from under_radar import merge_feed as merge_under_radar
+        result = merge_under_radar(result, first.isoformat())
         result['phase'] = 'SIGNAL_MOTOR'
         result['message'] = 'Sinyal Motoru: yalnız yeni doğrulanmış motor aileleri.'
         return jsonify(result)

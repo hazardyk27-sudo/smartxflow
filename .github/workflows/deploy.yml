@@ -89,6 +89,14 @@ jobs:
               case "$state" in active|activating|deactivating) sleep 1 ;; *) break ;; esac
             done
             case "$(systemctl show -p ActiveState --value smartxflow-draw-flow-shadow.service)" in active|activating|deactivating) exit 1 ;; esac
+            if systemctl is-active --quiet smartxflow-under-radar.timer; then
+              systemctl stop smartxflow-under-radar.timer
+              for i in $(seq 1 130); do
+                state="$(systemctl show -p ActiveState --value smartxflow-under-radar.service)"
+                case "$state" in active|activating|deactivating) sleep 1 ;; *) break ;; esac
+              done
+              case "$(systemctl show -p ActiveState --value smartxflow-under-radar.service)" in active|activating|deactivating) exit 1 ;; esac
+            fi
             /bin/bash /opt/smartxflow/deploy/sync_runtime_units.sh
 
             # Generate the initial real baseline before enabling the production scanner.
@@ -100,6 +108,11 @@ jobs:
             systemctl is-active --quiet smartxflow-league-averages.timer
             systemctl is-active --quiet smartxflow-draw-flow-shadow.timer
             echo "DRAW_FLOW_SYSTEMD_OK"
+            systemctl start smartxflow-under-radar.service
+            test "$(systemctl show -p Result --value smartxflow-under-radar.service)" = success
+            systemctl enable --now smartxflow-under-radar.timer
+            systemctl is-active --quiet smartxflow-under-radar.timer
+            echo "UNDER_RADAR_SYSTEMD_OK"
 
 
             sudo /bin/systemctl enable --now smartxflow-learning-archive-prematch.timer

@@ -545,3 +545,20 @@ test('T8 elimination remains visible, scoped to the selected engine, in all seve
     assert.match(html,/sxf-direction-badge is-eliminated/);
   }
 });
+
+test('UNDER RADAR has its own tile and displays frozen checkpoint evidence', async () => {
+  const data=signals(todayTR());
+  data.enabled_engines=['1X2_CONCENTRATION_V1','1X2_CONCENTRATION_V2','5X_DRAW_FLOW','UNDER_RADAR'];
+  data.under_radar_health={status:'OK',checked_at:new Date().toISOString(),prospective_count:1};
+  data.items.push({...data.items[0],id:9,uid:'under-radar-uid',home:'Radar Home',away:'Radar Away',
+    engine:'UNDER_RADAR',checkpoint:16,source_checkpoint:16,kind:'UNDER_RADAR',valid_on_time:true,
+    amount:5000,share:93,baseline:900,baseline_n:10,multiple:5.56,prior_checkpoint:20,prior_amount:4500,prior_share_pct:94,odds:1.4});
+  const mock=setup(data);
+  mock.window.openBaseSignalsPanel();await flush();
+  const tile=mock.get('sxfSignalContent').querySelectorAll('[data-motor]').find(x=>x.dataset.motor==='UNDER_RADAR');
+  assert.ok(tile);tile.click();
+  const html=mock.get('sxfSignalContent').innerHTML;
+  assert.match(html,/UNDER RADAR/);assert.match(html,/Radar Home/);
+  assert.match(html,/T-16/);assert.match(html,/5\.56×/);assert.match(html,/T-20/);
+  assert.doesNotMatch(html,/Takım V2/);
+});

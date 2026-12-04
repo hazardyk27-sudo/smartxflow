@@ -1,0 +1,27 @@
+[Unit]
+Description=SXF UNDER RADAR read-only production observation
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/smartxflow/scripts/under_radar_worker.py
+
+[Service]
+Type=oneshot
+User=smartxflow
+Group=smartxflow
+WorkingDirectory=/opt/smartxflow
+EnvironmentFile=/opt/smartxflow/.env
+EnvironmentFile=/etc/smartxflow/base-worker.env
+Environment=SXF_UNDER_RADAR_APPROVED=yes
+ExecStart=/opt/smartxflow/venv/bin/python /opt/smartxflow/scripts/under_radar_worker.py
+StateDirectory=smartxflow-under-radar
+StateDirectoryMode=0750
+UMask=0077
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/opt/smartxflow/.env -/etc/smartxflow/base-worker.env
+Nice=10
+CPUWeight=25
+MemoryMax=160M

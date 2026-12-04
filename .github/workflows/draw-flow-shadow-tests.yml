@@ -4,6 +4,10 @@ on:
     branches: [preview, main]
     paths:
       - 'draw_flow_shadow.py'
+      - 'under_radar.py'
+      - 'scripts/under_radar_worker.py'
+      - 'tests/test_under_radar.py'
+      - 'league_averages.py'
       - 'draw_flow_preview.py'
       - 'app.py'
       - 'static/js/base-signals.js'
@@ -21,4 +25,4 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install pytest requests
-      - run: python -m pytest -q tests/test_draw_flow_shadow.py tests/test_league_averages.py
+      - run: python -m pytest -q tests/test_draw_flow_shadow.py tests/test_league_averages.py tests/test_under_radar.py

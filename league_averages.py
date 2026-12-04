@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-CHECKPOINTS = (24, 12, 8, 4, 1)
+CHECKPOINTS = (24, 16, 12, 8, 4, 1)
 WINDOWS = (7, 15, 30, 45, 90, "all")
 STATE_DIR = Path("/var/lib/smartxflow-league-averages")
 TR = ZoneInfo("Europe/Istanbul")
@@ -124,7 +124,7 @@ def volume_aggregates(days, as_of):
                 league["sum"][h] += total
                 league["n"][h] += 1
         out[str(window)] = [
-            {"league": name, "fixtures": v["fixtures"], "checkpoints": {
+            {"league": name, "fixtures": v["fixtures"], "checkpoint_sums_gbp": {str(h): round(v["sum"][str(h)], 2) for h in CHECKPOINTS}, "checkpoints": {
                 str(h): {"n": v["n"][str(h)],
                          "mean_gbp": round(v["sum"][str(h)] / v["n"][str(h)], 2) if v["n"][str(h)] else None}
                 for h in CHECKPOINTS}}
@@ -302,7 +302,7 @@ def refresh_volumes(state=STATE_DIR, as_of=None, seed=None, public_snapshot=Fals
         if not HASH.fullmatch(digest):
             raise ValueError("invalid archive checksum")
         file = state / "days" / (day + "-" + digest + ".json")
-        cached = read_cached_day(file, digest, 2)
+        cached = read_cached_day(file, digest, 3)
         if cached is not None:
             return day, cached
         path = f"archive/{day.replace('-', '/')}/05_pratik_arsiv/checkpoints.jsonl.gz"
@@ -318,7 +318,7 @@ def refresh_volumes(state=STATE_DIR, as_of=None, seed=None, public_snapshot=Fals
         if sum(bool(line.strip()) for line in raw.splitlines()) != entry["fixtures"]:
             raise ValueError("checkpoint count mismatch: " + day)
         rows = archive_rows(raw)
-        atomic_json(file, {"version": 2, "source_checksum": digest, "rows": rows})
+        atomic_json(file, {"version": 3, "source_checksum": digest, "rows": rows})
         return day, rows
 
     with ThreadPoolExecutor(max_workers=4) as pool:

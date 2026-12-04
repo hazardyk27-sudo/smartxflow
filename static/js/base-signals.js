@@ -18,6 +18,7 @@
     PREMIUM_OVER_MIN1_70: { name: 'Premium Over · Min 1.70', description: '1.70+ premium üst · güç etiketi', market: 'ALT / ÜST', code: 'P70' },
     BTTS_YES: { name: 'BTTS Yes', description: 'Karşılıklı gol var sinyalleri', market: 'KG VAR / YOK', code: 'KG' },
     EKOL_3: { name: 'EKOL 3', description: 'T-8/T-7/T-6 money inflow acceleration and odds confirmation', market: 'MATCH RESULT', code: 'EK3' },
+    UNDER_RADAR: { name: 'UNDER RADAR', description: 'T-16 / T-12 / T-8 · 5× league average · 90%+ share · 1.40–3.00', market: 'MATCH RESULT', code: 'UR' },
     '5X_DRAW_FLOW': { name: '5X DRAW FLOW', description: 'T-8 · 5× league average · 80%+ money share · draw flow ≤20% · Test', market: 'MATCH RESULT', code: '5X' },
     OVER_STRONG: { name: 'OVER STRONG', description: 'Over 2.5 money share retention and BTTS odds confirmation', market: 'UNDER / OVER', code: 'OVS' }
   };
@@ -58,11 +59,11 @@
     EKOL_3:'cat_1x2', OVER_STRONG:'cat_over'
   };
   function engineDescription(id, descriptor) {
-    if (id === '5X_DRAW_FLOW') return descriptor.description;
+    if (id === '5X_DRAW_FLOW' || id === 'UNDER_RADAR') return descriptor.description;
     return t(DESC[id] || 'engine_unknown_desc', descriptor.description);
   }
   function engineCategory(id, descriptor) {
-    return t(id === '5X_DRAW_FLOW' ? 'cat_1x2' : (CATS[id] || 'cat_signal'), descriptor.market);
+    return t((id === '5X_DRAW_FLOW' || id === 'UNDER_RADAR') ? 'cat_1x2' : (CATS[id] || 'cat_signal'), descriptor.market);
   }
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
@@ -118,6 +119,7 @@
     return s;
   }
   function stage(item) {
+    if (item.engine === 'UNDER_RADAR') return 'T-'+item.checkpoint;
     if (item.engine === '5X_DRAW_FLOW') return item.is_replay ? 'Archive replay' : 'T-8';
     if (item.stage_status === 'T8_HISTORICAL') return t('historical_t8','Geçmiş T-8');
     if (item.kind === 'CORRECTED') return t('reconciled','Uzlaştırma');
@@ -168,7 +170,7 @@
   function engineIds() {
     // Only the approved Base motor families are listed; legacy signals stay removed.
     if (current.payload && Array.isArray(current.payload.enabled_engines)) return current.payload.enabled_engines.filter(function(id){return Object.prototype.hasOwnProperty.call(ENGINES,id);});
-    return Object.keys(ENGINES).filter(function(id){return id !== '5X_DRAW_FLOW';});
+    return Object.keys(ENGINES).filter(function(id){return id !== '5X_DRAW_FLOW' && id !== 'UNDER_RADAR';});
   }
   function dayItems() {
     return items().filter(function (x) {
@@ -224,7 +226,7 @@
     var today = all.filter(function (x) { return x.day === current.day; });
     var fixtures = fixturesCount(today);
     var last = today.length ? null : lastRecordedDay(name, current.day);
-    var unavailable = name === '5X_DRAW_FLOW' && current.payload.draw_flow_health && current.payload.draw_flow_health.status !== 'OK';
+    var unavailable = (name === '5X_DRAW_FLOW' && current.payload.draw_flow_health && current.payload.draw_flow_health.status !== 'OK') || (name === 'UNDER_RADAR' && current.payload.under_radar_health && current.payload.under_radar_health.status !== 'OK');
     return '<button type="button" class="sxf-engine-tile" data-motor="' + esc(name) +
       '" aria-label="' + esc(fmt('motor_open','{name} motorunu aç, {count} maç',
         {name:labelEngine(name),count:fixtures})) + '">' +
@@ -283,6 +285,7 @@
   }
   function eliminatedLabel() { return t('status_eliminated','ELENDİ'); }
   function rowState(item) {
+    if (item.engine === 'UNDER_RADAR') return 'T-'+item.checkpoint;
     if (item.engine === '5X_DRAW_FLOW') return item.is_replay ? 'Archive replay' : 'T-8';
     if (isEliminated(item)) return eliminatedLabel();
     if (item.review_state === 'RETENTION_BROKEN') return t('retention_broken','Süreklilik bozuldu');
@@ -315,16 +318,17 @@
       esc(item.outcome === 'WIN' ? t('won','KAZANDI') : t('lost','KAYBETTİ')) + '</span>' : '';
     return '<div class="sxf-signal-row sxf-history-entry">' +
       '<b class="sxf-history-engine">' + esc(SHORT_ENGINE[item.engine] || labelEngine(item.engine)) + '</b>' +
-      '<span>' + esc(stage(item)) + (typeof item.checkpoint === 'number' ? ' · T-'+item.checkpoint : '') + '</span>' +
+      '<span>' + esc(stage(item)) + (item.engine !== 'UNDER_RADAR' && typeof item.checkpoint === 'number' ? ' · T-'+item.checkpoint : '') + '</span>' +
       (typeof item.source_checkpoint === 'number' && item.source_checkpoint !== item.checkpoint ?
         '<span>' + esc(t('source_t','Kaynak')) + ' T-' + item.source_checkpoint + '</span>' : '') +
       '<span>' + esc(t('data_at','Veri')) + ' ' + esc(timeTR(item.observed_at)) + '</span>' +
       '<span class="sxf-history-money">' +
-      '<span><small>' + esc(t('recorded_money','Toplam para')) + '</small> <b>' +
-      esc(item.engine === '5X_DRAW_FLOW' ? '£'+Number(item.amount).toLocaleString('en-GB',{maximumFractionDigits:2}) : recordedMoney(item.amount)) + '</b></span>' +
+      '<span><small>' + esc(item.engine === 'UNDER_RADAR' ? 'Team money' : t('recorded_money','Toplam para')) + '</small> <b>' +
+      esc((item.engine === '5X_DRAW_FLOW' || item.engine === 'UNDER_RADAR') ? '£'+Number(item.amount).toLocaleString('en-GB',{maximumFractionDigits:2}) : recordedMoney(item.amount)) + '</b></span>' +
       '<span><small>' + esc(t('recorded_share','Para payı')) + '</small> <b>' +
       esc(recordedShare(item.share)) + '</b></span></span>' +
       (item.engine === '5X_DRAW_FLOW' ? '<span class="sxf-history-money">Total £'+esc(Number(item.total_volume).toLocaleString('en-GB',{maximumFractionDigits:2}))+' · League £'+esc(Number(item.baseline).toLocaleString('en-GB',{maximumFractionDigits:2}))+' (n='+esc(item.baseline_n)+') · '+esc(Number(item.multiple).toFixed(2))+'× · X flow '+esc(Number(item.drawflow_pct).toFixed(1))+'%</span>' : '') +
+      (item.engine === 'UNDER_RADAR' ? '<span class="sxf-history-money">League £'+esc(Number(item.baseline).toLocaleString('en-GB',{maximumFractionDigits:2}))+' (n='+esc(item.baseline_n)+') · '+esc(Number(item.multiple).toFixed(2))+'× · T-'+esc(item.prior_checkpoint)+' £'+esc(Number(item.prior_amount).toLocaleString('en-GB',{maximumFractionDigits:2}))+' · '+esc(Number(item.prior_share_pct).toFixed(1))+'%</span>' : '') +
       '<span class="sxf-history-price">' + esc(t('odds','Oran')) + ' <b>' + esc(price) + '</b></span>' +
       '<span class="sxf-history-status' + (isEliminated(item) ? ' is-eliminated' : '') +
       '">' + esc(rowState(item)) + '</span>' + outcome +
@@ -592,6 +596,10 @@
     if (current.payload && current.payload.draw_flow_health) {
       var h = current.payload.draw_flow_health;
       message((current.payload.draw_flow_production?'5X DRAW FLOW · ':'SHADOW / TEST · ')+(h.status==='OK'?'Last scan: ':'Scan stale/error: ')+timeTR(h.checked_at)+' TR · '+(h.prospective_count==null?'—':h.prospective_count)+' records'+(h.history_through?' · Archive replay through '+h.history_through:'')+' · '+(h.unverified==null?'—':h.unverified)+' unverified excluded', h.status==='OK'?'shadow':'error');
+    }
+    if (current.engine === 'UNDER_RADAR' && current.payload && current.payload.under_radar_health) {
+      var u = current.payload.under_radar_health;
+      message('UNDER RADAR · '+(u.status==='OK'?'Last scan: ':'Scan stale/error: ')+timeTR(u.checked_at)+' TR · '+(u.prospective_count==null?'—':u.prospective_count)+' records',u.status==='OK'?'shadow':'error');
     }
     renderDates();
     if (current.engine === null) renderHome();
