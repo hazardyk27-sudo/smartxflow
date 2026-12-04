@@ -7934,6 +7934,8 @@ def base_signal_feed_api():
         # No legacy Underdog/Confirmed/FakeSharp/EarlyMoneyLock reads, cards
         # or production signal suggestions. Preserve historical DB audit rows.
         result = source.read(first, days=21)
+        from draw_flow_preview import merge_production_feed
+        result = merge_production_feed(result, first.isoformat())
         result['phase'] = 'SIGNAL_MOTOR'
         result['message'] = 'Sinyal Motoru: yalnız yeni doğrulanmış motor aileleri.'
         return jsonify(result)

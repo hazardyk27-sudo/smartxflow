@@ -56,3 +56,38 @@ def load_feed(first, public=PUBLIC, now=None):
             "fixtures":live.get("fixtures"),"prospective_count":len(live["items"]),
             "unverified":live.get("unverified",0),"history_through":hist["through"]},
         "results_source_state":live.get("results_source_state","ok")}
+
+
+PRIVATE = Path("/var/lib/smartxflow-draw-flow-shadow/feed")
+
+
+def merge_production_feed(result, first, private=PRIVATE, now=None):
+    """Append only recorded prospective PASS records behind existing PRO auth."""
+    now=now or datetime.now(timezone.utc)
+    # Preserve every existing motor and its ordering independently.
+    result["enabled_engines"]=list(dict.fromkeys([*result["engines"], ENGINE]))
+    health={"status":"UNAVAILABLE","checked_at":None,"prospective_count":None,"unverified":None}
+    try:
+        snap=json.loads((private/"current.json").read_text())
+        if snap["schema"]!="DRAW_FLOW_CURRENT_V1":
+            raise ValueError("invalid current snapshot")
+        start=date.fromisoformat(first);stop=start+timedelta(days=21)
+        checked=instant(snap["checked_at"])
+        stale=not timedelta(0)<=now-checked<=timedelta(minutes=12) or snap["status"]!="OK"
+        rows=[]
+        for r in snap["items"]:
+            if r["engine"]!=ENGINE or r["is_replay"] or not r["valid_on_time"]:
+                raise ValueError("invalid prospective row")
+            if start<=date.fromisoformat(r["day"])<stop:
+                # The authenticated production feed shares physical UID with Base;
+                # hashed preview identifiers never enter the live grouping.
+                rows.append(r)
+        result["items"].extend(rows)
+        result["items"].sort(key=lambda r:(r["kickoff_utc"],r["id"]))
+        health={"status":"STALE" if stale else "OK","checked_at":snap["checked_at"],
+                "prospective_count":len(snap["items"]),"unverified":snap["unverified"]}
+    except (OSError,KeyError,TypeError,ValueError,AttributeError):
+        pass
+    result["draw_flow_health"]=health
+    result["draw_flow_production"]=True
+    return result

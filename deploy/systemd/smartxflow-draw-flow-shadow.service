@@ -1,18 +1,18 @@
 [Unit]
-Description=SXF 5X DRAW FLOW prospective read-only research
+Description=SXF 5X DRAW FLOW read-only production observation
 After=network-online.target
 Wants=network-online.target
-ConditionPathExists=/opt/smartxflow-preview/scripts/draw_flow_prospective_shadow.py
+ConditionPathExists=/opt/smartxflow/scripts/draw_flow_prospective_shadow.py
 
 [Service]
 Type=oneshot
 User=smartxflow
 Group=smartxflow
-WorkingDirectory=/opt/smartxflow-preview
+WorkingDirectory=/opt/smartxflow
 EnvironmentFile=/opt/smartxflow/.env
 EnvironmentFile=/etc/smartxflow/base-worker.env
 Environment=SXF_DRAW_FLOW_SHADOW_APPROVED=yes
-ExecStart=/opt/smartxflow/venv/bin/python /opt/smartxflow-preview/scripts/draw_flow_prospective_shadow.py
+ExecStart=/opt/smartxflow/venv/bin/python /opt/smartxflow/scripts/draw_flow_prospective_shadow.py --baseline /var/lib/smartxflow-league-averages --public /var/lib/smartxflow-draw-flow-shadow/feed --private-feed
 StateDirectory=smartxflow-draw-flow-shadow
 StateDirectoryMode=0750
 UMask=0077
@@ -20,7 +20,6 @@ TimeoutStartSec=120
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ReadWritePaths=/var/lib/smartxflow-draw-flow-public
 ProtectHome=yes
 InaccessiblePaths=-/opt/smartxflow/.env -/etc/smartxflow/base-worker.env
 Nice=10

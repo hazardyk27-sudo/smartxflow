@@ -78,7 +78,29 @@ jobs:
 
             # Install the exact tracked runtime units before any restart. The helper
             # performs only explicit least-privilege install/daemon-reload/enable calls.
+            # Pause the previous test timer before switching its single durable journal
+            # to the protected production feed. No duplicate source readers.
+            if systemctl is-active --quiet smartxflow-draw-flow-shadow.timer; then
+              systemctl stop smartxflow-draw-flow-shadow.timer
+            fi
+            # Wait for any in-flight bounded observation to complete before replacing its unit.
+            for i in $(seq 1 130); do
+              state="$(systemctl show -p ActiveState --value smartxflow-draw-flow-shadow.service)"
+              case "$state" in active|activating|deactivating) sleep 1 ;; *) break ;; esac
+            done
+            case "$(systemctl show -p ActiveState --value smartxflow-draw-flow-shadow.service)" in active|activating|deactivating) exit 1 ;; esac
             /bin/bash /opt/smartxflow/deploy/sync_runtime_units.sh
+
+            # Generate the initial real baseline before enabling the production scanner.
+            systemctl start smartxflow-league-averages.service
+            test "$(systemctl show -p Result --value smartxflow-league-averages.service)" = success
+            systemctl start smartxflow-draw-flow-shadow.service
+            test "$(systemctl show -p Result --value smartxflow-draw-flow-shadow.service)" = success
+            systemctl enable --now smartxflow-draw-flow-shadow.timer
+            systemctl is-active --quiet smartxflow-league-averages.timer
+            systemctl is-active --quiet smartxflow-draw-flow-shadow.timer
+            echo "DRAW_FLOW_SYSTEMD_OK"
+
 
             sudo /bin/systemctl enable --now smartxflow-learning-archive-prematch.timer
             sudo /bin/systemctl enable --now smartxflow-learning-archive-postmatch.timer

@@ -93,6 +93,7 @@ def scan(reader, db, now, snapshot):
         baseline=league.get(f["league"],{})
         if (snapshot["as_of"] >= target.astimezone(TR).date().isoformat()
             or snapshot["archive_last_day"] > snapshot["as_of"]
+            or (target.astimezone(TR).date()-datetime.fromisoformat(snapshot["archive_last_day"]).date()).days>2
             or _parse_time(snapshot["updated_at_utc"])>now
             or (now-_parse_time(snapshot["updated_at_utc"]))>timedelta(hours=48)):
             raise ValueError("baseline cutoff/staleness invalid")
@@ -105,11 +106,11 @@ def scan(reader, db, now, snapshot):
                 row=candidate(current)
                 if evaluate(row,mean,n)=="PASS_FLOW_UNVERIFIED":
                     # Only expensive history read for otherwise qualifying fixtures.
-                    stats["source_reads"]+=1
-                    history=market_rows(reader,uid,ko-timedelta(hours=20,minutes=15),ko-timedelta(hours=11))
                     old=None
                     for h in HOURS:
-                        prev=pick_at(history,ko-timedelta(hours=h))
+                        anchor=ko-timedelta(hours=h)
+                        stats["source_reads"]+=1
+                        prev=pick_at(market_rows(reader,uid,anchor-timedelta(minutes=15),anchor),anchor)
                         if prev is not None and prev[0]<current[0]:
                             old=(h,prev);break
                     row=candidate(current,old)
@@ -171,23 +172,26 @@ def settle(db, now, source):
     return status
 
 
-def publish(db, now, stats, status, public, results_state="ok"):
+def publish(db, now, stats, status, public, results_state="ok", private=False):
     db.execute("CREATE TABLE IF NOT EXISTS settlements(key TEXT PRIMARY KEY,payload TEXT NOT NULL,checked_at TEXT NOT NULL)")
     rows=[];unverified=0
     for payload,settlement in db.execute("SELECT o.payload,s.payload FROM observations o LEFT JOIN settlements s ON o.key=s.key"):
         r=json.loads(payload)
         if r["state"]=="PASS_FLOW_UNVERIFIED":unverified+=1
         if r["state"]=="PASS" and _parse_time(r["kickoff"])>=now-timedelta(days=46):
-            rows.append(item(r,settlement=json.loads(settlement) if settlement else None))
+            value=item(r,settlement=json.loads(settlement) if settlement else None)
+            if private:value["uid"]=r["uid"]
+            rows.append(value)
     atomic_json(public/"current.json",{"schema":"DRAW_FLOW_CURRENT_V1","checked_at":now.isoformat(),
                 "status":status,"items":rows,"unverified":unverified,"fixtures":stats.get("fixtures"),
-                "results_source_state":results_state},mode=0o644)
+                "results_source_state":results_state},mode=0o640 if private else 0o644)
 
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--state",type=Path,default=STATE)
     p.add_argument("--baseline",type=Path,default=BASELINE)
     p.add_argument("--public",type=Path,default=PUBLIC)
+    p.add_argument("--private-feed",action="store_true")
     a=p.parse_args()
     if os.getenv("SXF_DRAW_FLOW_SHADOW_APPROVED")!="yes" or os.getenv("SXF_BASE_COMPOSITE_INDEX_VERIFIED")!="yes":
         p.error("explicit shadow approval and existing index verification required")
@@ -202,9 +206,9 @@ def main():
         try:
             result=scan(reader,db,now,load_window("90",a.baseline))
             results_state=settle(db,now,BaseSignalsFeed(os.environ["SUPABASE_URL"],os.environ["SUPABASE_SERVICE_ROLE_KEY"]))
-            publish(db,now,result,"OK",a.public,results_state)
+            publish(db,now,result,"OK",a.public,results_state,private=a.private_feed)
         except Exception as exc:
-            try:publish(db,now,{},"ERROR",a.public,"unavailable")
+            try:publish(db,now,{},"ERROR",a.public,"unavailable",private=a.private_feed)
             except Exception:pass
             print(json.dumps({"status":"SHADOW_ERROR","type":type(exc).__name__}),flush=True)
             raise SystemExit(2)

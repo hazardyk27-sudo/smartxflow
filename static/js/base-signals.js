@@ -118,7 +118,7 @@
     return s;
   }
   function stage(item) {
-    if (item.engine === '5X_DRAW_FLOW') return item.is_replay ? 'Archive replay · T-8' : 'SHADOW · T-8';
+    if (item.engine === '5X_DRAW_FLOW') return item.is_replay ? 'Archive replay' : 'T-8';
     if (item.stage_status === 'T8_HISTORICAL') return t('historical_t8','Geçmiş T-8');
     if (item.kind === 'CORRECTED') return t('reconciled','Uzlaştırma');
     if (item.kind === 'FINAL_SIGNAL') return 'T-6';
@@ -283,7 +283,7 @@
   }
   function eliminatedLabel() { return t('status_eliminated','ELENDİ'); }
   function rowState(item) {
-    if (item.engine === '5X_DRAW_FLOW') return item.is_replay ? 'Archive replay' : 'Shadow · T-8';
+    if (item.engine === '5X_DRAW_FLOW') return item.is_replay ? 'Archive replay' : 'T-8';
     if (isEliminated(item)) return eliminatedLabel();
     if (item.review_state === 'RETENTION_BROKEN') return t('retention_broken','Süreklilik bozuldu');
     if (item.review_state === 'PRICE_REJECTED') return t('status_rejected','Uygun değil');
@@ -591,7 +591,7 @@
     if (!getEls()) return;
     if (current.payload && current.payload.draw_flow_health) {
       var h = current.payload.draw_flow_health;
-      message('SHADOW / TEST · '+(h.status==='OK'?'Last scan: ':'Scan stale/error: ')+timeTR(h.checked_at)+' TR · '+h.prospective_count+' live-test records · Archive replay through '+h.history_through+' · '+h.unverified+' unverified excluded', h.status==='OK'?'shadow':'error');
+      message((current.payload.draw_flow_production?'5X DRAW FLOW · ':'SHADOW / TEST · ')+(h.status==='OK'?'Last scan: ':'Scan stale/error: ')+timeTR(h.checked_at)+' TR · '+(h.prospective_count==null?'—':h.prospective_count)+' records'+(h.history_through?' · Archive replay through '+h.history_through:'')+' · '+(h.unverified==null?'—':h.unverified)+' unverified excluded', h.status==='OK'?'shadow':'error');
     }
     renderDates();
     if (current.engine === null) renderHome();
@@ -750,8 +750,8 @@
     if (typeof window.addEventListener === 'function')
       window.addEventListener('i18n:change', refreshLanguage);
   }
-  setInterval(function(){
-    if (overlay && !overlay.hidden && current.payload && current.payload.draw_flow_health && !document.hidden) load();
+  if (typeof window.setInterval === "function") window.setInterval(function(){
+    if (overlay && !overlay.hidden && current.payload && current.payload.draw_flow_health && !current.payload.draw_flow_production && !document.hidden) load();
   },60000);
   window.openBaseSignalsPanel = open;
   window.closeBaseSignalsPanel = close;

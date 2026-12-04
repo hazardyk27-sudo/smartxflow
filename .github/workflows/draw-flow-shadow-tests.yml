@@ -4,6 +4,10 @@ on:
     branches: [preview, main]
     paths:
       - 'draw_flow_shadow.py'
+      - 'draw_flow_preview.py'
+      - 'app.py'
+      - 'static/js/base-signals.js'
+      - 'deploy/systemd/smartxflow-draw-flow-shadow.service'
       - 'scripts/draw_flow_prospective_shadow.py'
       - 'tests/test_draw_flow_shadow.py'
       - '.github/workflows/draw-flow-shadow-tests.yml'

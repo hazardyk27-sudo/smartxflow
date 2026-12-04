@@ -49,7 +49,7 @@ def test_snapshot_and_invalid_window(tmp_path):
 def test_ui_is_separate_and_nav_order():
     tpl=(ROOT/"templates/index.html").read_text()
     assert tpl.index('data-market="league_averages"')<tpl.index('data-market="live"')
-    assert tpl.index('class="matches-section"')<tpl.index('include "league_averages.html"')
+    assert tpl.index('class="matches-section"')<tpl.index('include "partials/league_averages.html"')
     assert 'data-league-open' in tpl
     assert 'stopImmediatePropagation' in (ROOT/"static/js/league-averages.js").read_text()
 

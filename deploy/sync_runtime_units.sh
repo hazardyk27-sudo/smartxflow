@@ -30,6 +30,8 @@ required=(
   "$APP_DIR/deploy/systemd/smartxflow-learning-archive-postmatch.timer"
   "$APP_DIR/deploy/systemd/smartxflow-league-averages.service"
   "$APP_DIR/deploy/systemd/smartxflow-league-averages.timer"
+  "$APP_DIR/deploy/systemd/smartxflow-draw-flow-shadow.service"
+  "$APP_DIR/deploy/systemd/smartxflow-draw-flow-shadow.timer"
 )
 
 for path in "${required[@]}"; do
@@ -63,6 +65,9 @@ as_root /usr/bin/install -m 0644 "$APP_DIR/deploy/systemd/smartxflow-learning-ar
 
 as_root /usr/bin/install -m 0644 "$APP_DIR/deploy/systemd/smartxflow-league-averages.service" "$SYSTEMD_DIR/smartxflow-league-averages.service"
 as_root /usr/bin/install -m 0644 "$APP_DIR/deploy/systemd/smartxflow-league-averages.timer" "$SYSTEMD_DIR/smartxflow-league-averages.timer"
+
+as_root /usr/bin/install -m 0644 "$APP_DIR/deploy/systemd/smartxflow-draw-flow-shadow.service" "$SYSTEMD_DIR/smartxflow-draw-flow-shadow.service"
+as_root /usr/bin/install -m 0644 "$APP_DIR/deploy/systemd/smartxflow-draw-flow-shadow.timer" "$SYSTEMD_DIR/smartxflow-draw-flow-shadow.timer"
 
 as_root /bin/systemctl daemon-reload
 as_root /bin/systemctl enable \

@@ -77,3 +77,25 @@ def test_settlement_separate_from_observation(tmp_path):
     assert output["items"][0]["outcome"]=="WIN"
     assert "match_hash" not in output["items"][0] and "source_ids" not in output["items"][0]
     assert db.execute("SELECT payload FROM observations").fetchone()[0]==original
+
+
+def test_production_feed_preserves_existing_and_excludes_replay(tmp_path):
+    from draw_flow_preview import merge_production_feed, item
+    from league_averages import atomic_json
+    r={"uid":"a","kickoff":"2026-12-04T18:00:00+00:00","observed":NOW.isoformat(),"recorded_at":NOW.isoformat(),
+       "home":"H","away":"A","league":"L","state":"PASS","side":"1","odds":"1.8","share":".85",
+       "total":5000,"baseline":1000,"baseline_n":12,"drawflow":".12"}
+    live=item(r);live["uid"]="a"
+    old={"uid":"old","engine":"EKOL_3","kickoff_utc":"2026-12-04T17:00:00+00:00","id":1}
+    def base():return {"engines":["EKOL_3"],"items":[dict(old)],"status":"ok"}
+    out=merge_production_feed(base(),"2026-12-04",tmp_path,NOW)
+    assert out["items"]==[old] and out["draw_flow_health"]["status"]=="UNAVAILABLE"
+    atomic_json(tmp_path/"current.json",{"schema":"DRAW_FLOW_CURRENT_V1","checked_at":NOW.isoformat(),"status":"OK","items":[live],"unverified":0})
+    out=merge_production_feed(base(),"2026-12-04",tmp_path,NOW)
+    assert out["enabled_engines"]==["EKOL_3","5X_DRAW_FLOW"] and len(out["items"])==2
+    assert out["items"][0]==old and out["items"][1]["uid"]=="a"
+    assert merge_production_feed(base(),"2026-12-04",tmp_path,NOW+timedelta(minutes=13))["draw_flow_health"]["status"]=="STALE"
+    live["is_replay"]=True
+    atomic_json(tmp_path/"current.json",{"schema":"DRAW_FLOW_CURRENT_V1","checked_at":NOW.isoformat(),"status":"OK","items":[live],"unverified":0})
+    out=merge_production_feed(base(),"2026-12-04",tmp_path,NOW)
+    assert out["items"]==[old] and out["draw_flow_health"]["status"]=="UNAVAILABLE"

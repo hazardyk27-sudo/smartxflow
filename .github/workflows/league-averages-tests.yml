@@ -5,7 +5,7 @@ on:
     paths:
       - 'league_averages.py'
       - 'scripts/refresh_league_averages.py'
-      - 'templates/league_averages.html'
+      - 'templates/partials/league_averages.html'
       - 'static/js/league-averages.js'
       - 'static/css/league-averages.css'
       - 'static/league-logos.json'
