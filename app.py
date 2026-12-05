@@ -7934,6 +7934,13 @@ def base_signal_feed_api():
         # No legacy Underdog/Confirmed/FakeSharp/EarlyMoneyLock reads, cards
         # or production signal suggestions. Preserve historical DB audit rows.
         result = source.read(first, days=21)
+        # The active Early publication policy is first-hit T-24 only.
+        # Filter the member-facing feed, not the shared archival reader.
+        result["items"] = [
+            row for row in result["items"]
+            if row.get("engine") not in ("EARLY_MONEY_CORE", "EARLY_MONEY_CORE_V2")
+            or (row.get("checkpoint") == 24 and row.get("source_checkpoint") == 24)
+        ]
         from draw_flow_preview import merge_production_feed
         result = merge_production_feed(result, first.isoformat())
         from under_radar import merge_feed as merge_under_radar

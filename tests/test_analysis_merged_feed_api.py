@@ -9,6 +9,7 @@ import ast
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -67,7 +68,10 @@ def route(*,plan="pro",account=False):
         namespace["auth_helpers"]=SimpleNamespace(is_membership_active=lambda x:True)
     module=ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[]))
     exec(compile(module,"app.py:base_signal_feed_api","exec"),namespace)
-    return namespace["base_signal_feed_api"]()
+    # Never consult the host's actual private runtime feeds during this unit test.
+    with patch("draw_flow_preview.merge_production_feed", side_effect=lambda result, first: result), \
+         patch("under_radar.merge_feed", side_effect=lambda result, first: result):
+        return namespace["base_signal_feed_api"]()
 
 def setup_function():
     BaseSource.fail=False
@@ -105,3 +109,32 @@ def test_account_pro_gate_serves_only_new_signals():
     assert [x["id"] for x in payload["items"]]==[2]
     assert "legacy_audit" not in payload
     assert BaseSource.calls==1 and LegacySource.calls==0
+
+
+
+def test_member_feed_keeps_only_t24_early_without_altering_archive(monkeypatch):
+    rows = [
+        {"id": i, "engine": engine, "checkpoint": h, "source_checkpoint": source}
+        for i, (engine, h, source) in enumerate([
+            ("EARLY_MONEY_CORE", 72, 72),
+            ("EARLY_MONEY_CORE", 60, 60),
+            ("EARLY_MONEY_CORE", 40, 40),
+            ("EARLY_MONEY_CORE", 24, 24),
+            ("EARLY_MONEY_CORE_V2", 60, 60),
+            ("EARLY_MONEY_CORE_V2", 40, 40),
+            ("EARLY_MONEY_CORE_V2", 24, 24),
+            ("EARLY_MONEY_CORE_V2", 24, 40),
+            ("EARLY_MONEY_CORE", 24, None),
+            ("PREMIUM_OVER_2_5", 6, 6),
+            ("OVER_STRONG", 6, 6),
+            ("5X_DRAW_FLOW", 8, 8),
+            ("UNDER_RADAR", 16, 16),
+        ])
+    ]
+    monkeypatch.setattr(BaseSource, "read", lambda self, *a, **kw: {
+        "status": "ok", "items": rows, "engines": ["EARLY_MONEY_CORE", "EARLY_MONEY_CORE_V2"]
+    })
+    payload = route()
+    assert [r["id"] for r in payload["items"]] == [3, 6, 9, 10, 11, 12]
+    assert len(rows) == 13
+    assert payload["engines"] == ["EARLY_MONEY_CORE", "EARLY_MONEY_CORE_V2"]
