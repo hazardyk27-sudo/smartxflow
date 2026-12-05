@@ -20,6 +20,9 @@ from .rules import (
 
 # Prospective V3 release identity: V1/V2 immutable history remains untouched.
 RULESET_VERSION = "SXF_SIGNAL_MOTOR_V3_2026_10_24"
+# Early-only prospective publication revision; retain existing durable job keys.
+EARLY_T24_POLICY = "EARLY_FIRST_T24_V1"
+EARLY_T24_FROM = datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc)
 INGESTION_GRACE = timedelta(minutes=10)
 # Early's T-5/T-4/T-3 checkpoints are retention ONLY, not Base triggers.
 CHECKPOINT_TASKS = (
@@ -188,6 +191,13 @@ def evaluate_job(job: CheckpointJob, reader: SnapshotPort,
             # Store first qualifying Core only at its own checkpoint.
             found = early.core_signal
             signal = found if found and found.checkpoint == job.hours else None
+            # Earlier checkpoints remain causal exclusion checks, not new alerts.
+            # Keep pre-cutover replay semantics and existing retention records.
+            t24_only = job.timestamp >= EARLY_T24_FROM
+            if t24_only:
+                payload["early_policy"] = EARLY_T24_POLICY
+                if job.hours != 24:
+                    signal = None
             # A true earliest/Core first-hit is only verified when all
             # earlier checkpoints have causal, complete 1X2 evidence.
             # If earlier snapshots do not exist, preserve a REAL current
@@ -207,6 +217,8 @@ def evaluate_job(job: CheckpointJob, reader: SnapshotPort,
                     if candidate is None:
                         continue
                     item = _serialize_signal(candidate)
+                    if t24_only:
+                        item["early_policy"] = EARLY_T24_POLICY
                     if history_gaps and item["selection_status"] == "ELIGIBLE":
                         item["selection_status"] = "HISTORY_INCOMPLETE"
                         item["label"] = "FIRST_OBSERVED_NOT_VERIFIED"

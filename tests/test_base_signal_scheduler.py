@@ -216,3 +216,61 @@ def test_actual_shadow_retries_missing_t6_instead_of_marking_done():
     from base_signal_engine.scheduler import evaluate_job
     payload=evaluate_job(job,full)
     assert source_coverage(job,source,payload)["disposition"]=="EVALUATE"
+
+
+def test_first_t24_policy_suppresses_earlier_publication_but_preserves_exclusion(monkeypatch):
+    from base_signal_engine import scheduler
+    monkeypatch.setattr(scheduler, "EARLY_T24_FROM", KO-timedelta(hours=80))
+    for early_hour in (72, 60, 40):
+        snapshots = [mkt("1X2", h, strong=12000 if h in (early_hour,24) else 100)
+                     for h in (72,60,40,24)]
+        reader = FakeReader(snapshots)
+        p = evaluate_job(CheckpointJob(REF,early_hour,"EARLY_CORE"),reader)
+        assert p["signals"] == []
+        assert p["early_policy"] == scheduler.EARLY_T24_POLICY
+        p = evaluate_job(CheckpointJob(REF,24,"EARLY_CORE"),reader)
+        assert p["signals"] == []
+        assert p["status"] == "NO_NEW_SIGNAL"
+
+
+def test_first_t24_policy_emits_both_engines_at_verified_t24(monkeypatch):
+    from base_signal_engine import scheduler
+    monkeypatch.setattr(scheduler, "EARLY_T24_FROM", KO-timedelta(hours=80))
+    reader = FakeReader([mkt("1X2",h,strong=100) for h in (72,60,40)]
+                        + [mkt("1X2",24,strong=12000,share=85,odd="1.70")])
+    p = evaluate_job(CheckpointJob(REF,24,"EARLY_CORE"),reader)
+    assert p["status"] == "SIGNAL"
+    assert p["missing_prior_early_checkpoints"] == []
+    assert {s["engine"] for s in p["signals"]} == {"EARLY_MONEY_CORE","EARLY_MONEY_CORE_V2"}
+    assert all(s["checkpoint"] == 24 and s["selection_status"] == "ELIGIBLE"
+               and s["early_policy"] == scheduler.EARLY_T24_POLICY for s in p["signals"])
+
+
+def test_first_t24_policy_missing_history_is_never_eligible(monkeypatch):
+    from base_signal_engine import scheduler
+    monkeypatch.setattr(scheduler, "EARLY_T24_FROM", KO-timedelta(hours=80))
+    p = evaluate_job(CheckpointJob(REF,24,"EARLY_CORE"),
+                     FakeReader([mkt("1X2",24,strong=12000)]))
+    assert p["status"] == "HISTORY_INCOMPLETE_SIGNAL"
+    assert p["signals"] and all(s["selection_status"] == "HISTORY_INCOMPLETE" for s in p["signals"])
+
+
+def test_first_t24_policy_does_not_change_pre_cutover_jobs_or_retention(monkeypatch):
+    from base_signal_engine import scheduler
+    reader = FakeReader([mkt("1X2",72,strong=12000),mkt("1X2",6,strong=2000)])
+    job = CheckpointJob(REF,72,"EARLY_CORE")
+    monkeypatch.setattr(scheduler,"EARLY_T24_FROM",KO)
+    assert evaluate_job(job,reader)["signals"]
+    retention = CheckpointJob(REF,6,"EARLY_RETENTION")
+    before = evaluate_job(retention,reader)
+    monkeypatch.setattr(scheduler,"EARLY_T24_FROM",KO-timedelta(hours=80))
+    assert evaluate_job(retention,reader) == before
+
+
+def test_first_t24_policy_preserves_v2_price_gate(monkeypatch):
+    from base_signal_engine import scheduler
+    monkeypatch.setattr(scheduler,"EARLY_T24_FROM",KO-timedelta(hours=80))
+    reader = FakeReader([mkt("1X2",h,strong=100) for h in (72,60,40)]
+                        + [mkt("1X2",24,strong=12000,odd="2.00")])
+    p = evaluate_job(CheckpointJob(REF,24,"EARLY_CORE"),reader)
+    assert [s["engine"] for s in p["signals"]] == ["EARLY_MONEY_CORE"]
