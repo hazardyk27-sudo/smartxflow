@@ -2096,6 +2096,70 @@ async function fetchAnalysisMatchHashes() {
 }
 function getAnalysisStarHtml(matchId) { return ''; }
 
+// Dominant 1X2 selection amount / existing league total-volume benchmark.
+let _leagueVolumeIndex = null;
+let _leagueVolumeRequest = null;
+let _leagueVolumeRetryAt = 0;
+function _leagueVolumeRatio(amount, hours, checkpoints) {
+    if (!Number.isFinite(amount) || amount < 0 || !Number.isFinite(hours) ||
+        hours <= 0 || hours > 24 || !checkpoints) return '';
+    const h = Math.max(1, hours);
+    const points = [1, 4, 8, 12, 16, 24];
+    const lo = points.filter(x => x <= h).pop();
+    const hi = points.find(x => x >= h);
+    const mean = x => {
+        const c = checkpoints[String(x)];
+        return c && c.n > 0 && Number.isFinite(c.mean_gbp) && c.mean_gbp > 0 ? c.mean_gbp : null;
+    };
+    const a = mean(lo), b = mean(hi);
+    if (a === null || b === null) return '';
+    const baseline = lo === hi ? a : a + (b - a) * (h - lo) / (hi - lo);
+    const ratio = amount / baseline;
+    return Number.isFinite(ratio) ? ratio.toFixed(1) + 'x' : '';
+}
+function _leagueVolumeAmount(value) {
+    if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : null;
+    if (typeof value !== 'string') return null;
+    const text = value.trim().replace(/[£,\s]/g, '');
+    if (!/^\d+(?:\.\d+)?[kKmM]?$/.test(text)) return null;
+    const n = parseFloat(text) * (/m$/i.test(text) ? 1e6 : /k$/i.test(text) ? 1e3 : 1);
+    return Number.isFinite(n) ? n : null;
+}
+function _leagueVolumeText(league, amount, hours) {
+    const row = _leagueVolumeIndex && _leagueVolumeIndex.get(league);
+    return row ? _leagueVolumeRatio(amount, hours, row.checkpoints) : '';
+}
+function _loadLeagueVolumeIndex() {
+    if (_leagueVolumeRequest || Date.now() < _leagueVolumeRetryAt) return;
+    _leagueVolumeRetryAt = Date.now() + 300000;
+    _leagueVolumeRequest = fetch('/api/league-averages?window=90', {credentials:'same-origin'})
+        .then(response => { if (!response.ok) throw Error('league averages unavailable'); return response.json(); })
+        .then(data => {
+            if (!Array.isArray(data.leagues)) throw Error('invalid league averages');
+            _leagueVolumeIndex = new Map(data.leagues.map(row => [row.league, row]));
+            document.querySelectorAll('.sxf-league-multiple').forEach(node => {
+                node.textContent = _leagueVolumeText(decodeURIComponent(node.dataset.league),
+                    Number(node.dataset.amount), Number(node.dataset.hours));
+            });
+        })
+        .catch(() => {})
+        .finally(() => { _leagueVolumeRequest = null; });
+}
+function _leagueVolumeMarkup(match, d, locked) {
+    if (locked || window.userPlan === 'test' || currentMarket !== 'moneyway_1x2' ||
+        currentSource !== 'betfair' || !match.league) return '';
+    const amounts = [d.Amt1, d.AmtX, d.Amt2].map(_leagueVolumeAmount);
+    if (amounts.some(x => x === null)) return '';
+    const amount = Math.max(...amounts);
+    const hours = (parseDate(match.date) - Date.now()) / 3600000;
+    if (hours <= 0 || hours > 24 || !Number.isFinite(hours)) return '';
+    _loadLeagueVolumeIndex();
+    const text = _leagueVolumeText(match.league, amount, hours);
+    return '<span class="sxf-league-multiple" style="display:block;font-size:11px;font-weight:600;line-height:1.2" data-league="' +
+        encodeURIComponent(match.league) + '" data-amount="' + amount + '" data-hours="' + hours +
+        '" title="Dominant 1X2 amount / league average 1X2 volume (90d, time-adjusted)">' + text + '</span>';
+}
+
 function _renderMatchRow(match, idx) {
     const d = match.details || match.odds || {};
     const _star = getAnalysisStarHtml(match.match_id);
@@ -2129,7 +2193,7 @@ function _renderMatchRow(match, idx) {
                             ${_mwInner}
                         </div>
                     </td>
-                    <td class="volume-cell">${_mwVol}</td>
+                    <td class="volume-cell">${_mwVol}${_leagueVolumeMarkup(match, d, _testBlur)}</td>
                 </tr>
             `;
         } else {
@@ -2520,7 +2584,7 @@ function renderMobileMoneywayCard(match, idx, d, volume, dateStr, starHtml) {
             ${_mobileFavLine(_mk, _isFav, _fc)}
             <div class="odds-card-header">
                 <div class="odds-card-teams">${match.home_team} – ${match.away_team}${liveCapsule || matchStatus}${starHtml || ''}</div>
-                <div class="odds-card-volume">${volume}</div>
+                <div class="odds-card-volume">${volume}${_leagueVolumeMarkup(match, d, _mTestBlur)}</div>
             </div>
             <div class="odds-card-meta">
                 <span>${match.league || '-'}</span>
