@@ -35,9 +35,13 @@ test('modal info loader inherits app asset version and is single-flight/retryabl
   assert.ok(resets.length >= 2);
 });
 
-test('chart/history pipeline awaits modal info render before chart continuation', () => {
-  assert.match(entrySource, /await updateMatchInfoCard\(\);[\s\S]{0,120}await loadChart\(home, away, market, league\);/);
-  assert.match(entryRuntime, /await updateMatchInfoCard\(\);await loadChart\(home,away,market,league\)/);
+test('chart/history pipeline shares one payload and renders independently of info', () => {
+  for (const text of [entrySource, entryRuntime]) {
+    assert.match(text, /const\s+data\s*=\s*await getModalHistory\(/);
+    assert.match(text, /return updateMatchInfoCard\(\)/);
+    assert.match(text, /return loadChart\(home,\s*away,\s*market,\s*league,\s*data,\s*reqId\)/);
+    assert.match(text, /Promise\.allSettled\(\[info,\s*drawing\]\)/);
+  }
 });
 
 test('shared trend helper remains eager', () => {

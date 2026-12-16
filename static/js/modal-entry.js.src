@@ -36,14 +36,11 @@ window.__sxfOpenMatchModalFromMatchesImpl = async function openMatchModalFromMat
         const away = selectedMatch.away_team;
         const league = selectedMatch.league || '';
         
-        const matchIdHash = selectedMatch.match_id || '';
-        const chartLibsPromise = window.loadChartLibs ? window.loadChartLibs().then(() => registerChartPlugins()) : Promise.resolve();
+        const matchIdHash = _matchContextHash(selectedMatch);
+        const chartLibsPromise = window.loadChartLibs ? window.loadChartLibs().then(() => { registerChartPlugins(); return true; }, () => false) : Promise.resolve(true);
         
         const kickoff = selectedMatch.date || selectedMatch.kickoff_utc || '';
-        const chartPipeline = chartLibsPromise.then(() => {
-            if (reqId !== _modalRequestId) return;
-            return loadChartWithTrends(home, away, selectedChartMarket, league, reqId, matchIdHash);
-        }).catch(e => console.error('[Modal] Chart pipeline error:', e));
+        const chartPipeline = loadChartWithTrends(home, away, selectedChartMarket, league, reqId, matchIdHash, chartLibsPromise).catch(e => console.error('[Modal] Chart pipeline error:', e));
         
         const alarmsPipeline = renderMatchAlarmsSection(home, away, league, kickoff, matchIdHash, reqId);
         
@@ -136,14 +133,11 @@ window.__sxfOpenMatchModalFromAPIImpl = async function openMatchModalFromAPI(hom
     document.getElementById('modalOverlay').classList.add('active');
     _setModalFavBtnState(_getMatchKey(selectedMatch));
 
-    const matchIdHash2 = selectedMatch.match_id || '';
-    const chartLibsPromise = window.loadChartLibs ? window.loadChartLibs().then(() => registerChartPlugins()) : Promise.resolve();
+    const matchIdHash2 = _matchContextHash(selectedMatch);
+    const chartLibsPromise = window.loadChartLibs ? window.loadChartLibs().then(() => { registerChartPlugins(); return true; }, () => false) : Promise.resolve(true);
 
     try {
-        const chartPipeline = chartLibsPromise.then(() => {
-            if (reqId !== _modalRequestId) return;
-            return loadChartWithTrends(apiHome, apiAway, selectedChartMarket, apiLeague, reqId, matchIdHash2);
-        }).catch(e => console.error('[Modal] Chart pipeline error:', e));
+        const chartPipeline = loadChartWithTrends(apiHome, apiAway, selectedChartMarket, apiLeague, reqId, matchIdHash2, chartLibsPromise).catch(e => console.error('[Modal] Chart pipeline error:', e));
         
         const alarmsPipeline = renderMatchAlarmsSection(apiHome, apiAway, apiLeague, apiKickoff, matchIdHash2, reqId);
         
@@ -200,14 +194,11 @@ window.__sxfOpenMatchModalImpl = async function openMatchModal(index) {
         const away = selectedMatch.away_team;
         const league = selectedMatch.league || '';
         
-        const matchIdHash3 = selectedMatch.match_id || '';
-        const chartLibsPromise = window.loadChartLibs ? window.loadChartLibs().then(() => registerChartPlugins()) : Promise.resolve();
+        const matchIdHash3 = _matchContextHash(selectedMatch);
+        const chartLibsPromise = window.loadChartLibs ? window.loadChartLibs().then(() => { registerChartPlugins(); return true; }, () => false) : Promise.resolve(true);
         
         const kickoff = selectedMatch.date || selectedMatch.kickoff_utc || '';
-        const chartPipeline = chartLibsPromise.then(() => {
-            if (reqId !== _modalRequestId) return;
-            return loadChartWithTrends(home, away, selectedChartMarket, league, reqId, matchIdHash3);
-        }).catch(e => console.error('[Modal] Chart pipeline error:', e));
+        const chartPipeline = loadChartWithTrends(home, away, selectedChartMarket, league, reqId, matchIdHash3, chartLibsPromise).catch(e => console.error('[Modal] Chart pipeline error:', e));
         
         const alarmsPipeline = renderMatchAlarmsSection(home, away, league, kickoff, matchIdHash3, reqId);
         
@@ -255,6 +246,9 @@ function resetModalState() {
 
     const canvas = document.getElementById('oddsChart');
     if (canvas) {
+        const wrap = canvas.closest('.chart-container') || canvas.parentElement;
+        const message = wrap && wrap.querySelector('.chart-empty-msg');
+        if (message) message.remove();
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
@@ -263,11 +257,12 @@ function resetModalState() {
     showChartLoading();
 }
 
-const MODAL_CACHE_TTL = 30000; // 30 seconds
-let modalDataCache = {}; // {cacheKey: {data, timestamp}}
+const MODAL_CACHE_TTL = 60000; // 60 seconds
+let modalDataCache = {};
+const modalHistoryPending = new Map(); // {cacheKey: {data, timestamp}}
 
 function getModalCacheKey(home, away, market, league = '', matchIdHash = '') {
-    return `${home}|${away}|${league}|${market}|${matchIdHash}`.toLowerCase();
+    return JSON.stringify([home, away, league, market, matchIdHash, currentSource, modalKickoff(home, away)]).toLowerCase();
 }
 
 function getModalCachedData(home, away, market, league = '', matchIdHash = '') {
@@ -322,72 +317,110 @@ async function loadAllMarketsAtOnce(home, away, league = '', matchIdHash = '') {
     }
 }
 
-async function loadChartWithTrends(home, away, market, league = '', reqId, matchIdHash = '') {
-    try {
-        let data = { history: [] };
-
-        const cachedData = getModalCachedData(home, away, market, league, matchIdHash);
-        if (cachedData) {
-            data = cachedData;
-            void 0;
-        }
-        else {
-            const cacheKey = `${home}|${away}|${league}|${matchIdHash}|${currentSource}`;
-            if (bulkHistoryCacheKey === cacheKey && bulkHistoryCache[market]) {
-                data = bulkHistoryCache[market];
-                void 0;
-                setModalCachedData(home, away, market, data, league, matchIdHash);
-            } else {
-                try {
-                    const response = await fetch(
-                        `/api/match/history?home=${encodeURIComponent(home)}&away=${encodeURIComponent(away)}&market=${market}&league=${encodeURIComponent(league || '')}`
-                    );
-                    if (reqId && reqId !== _modalRequestId) return;
-                    data = await response.json();
-                    void 0;
-                    setModalCachedData(home, away, market, data, league, matchIdHash);
-                } catch (e) {
-                    void 0;
-                }
-            }
-        }
-
-        if (reqId && reqId !== _modalRequestId) return;
-
-        if (data.history && data.history.length >= 1) {
-            modalOddsData = data.history[data.history.length - 1];
-        } else {
-            modalOddsData = null;
-        }
-
-        if (data.history && data.history.length >= 2) {
-            previousOddsData = data.history[data.history.length - 2];
-        } else {
-            previousOddsData = null;
-        }
-
-        if (modalOddsData && modalOddsData.Date) {
-            const leagueEl = document.getElementById('modalLeague');
-            if (leagueEl && leagueEl.innerHTML.indexOf(' • ') === -1) {
-                const dt = toTurkeyTime(modalOddsData.Date);
-                if (dt && dt.isValid()) {
-                    leagueEl.innerHTML += ' • ' + dt.format('DD.MM HH:mm');
-                }
-            }
-        }
-
-        await updateMatchInfoCard();
-
-        await loadChart(home, away, market, league);
-        hideChartLoading();
-    } catch (e) {
-        console.error('Error loading chart with trends:', e);
-        if (reqId && reqId !== _modalRequestId) return;
-        await loadChart(home, away, market, league);
-        hideChartLoading();
-    }
+function modalKickoff(home, away) {
+    if (!selectedMatch || selectedMatch.home_team !== home || selectedMatch.away_team !== away) return '';
+    const value = selectedMatch.date || selectedMatch.kickoff_utc || '';
+    if (!/T\d{2}:\d{2}|\s\d{2}:\d{2}/.test(String(value))) return '';
+    const dt = toTurkeyTime(value);
+    return dt && dt.isValid() ? dt.toISOString() : '';
 }
 
+async function getModalHistory(home, away, market, league = '', matchIdHash = '') {
+    const kickoff = modalKickoff(home, away);
+    matchIdHash = matchIdHash || (selectedMatch ? _matchContextHash(selectedMatch) : '');
+    const key = getModalCacheKey(home, away, market, league, matchIdHash);
+    const cachedData = getModalCachedData(home, away, market, league, matchIdHash);
+    if (cachedData) return cachedData;
+    const cacheKey = `${home}|${away}|${league}|${matchIdHash}|${currentSource}`;
+    if (!kickoff && bulkHistoryCacheKey === cacheKey && bulkHistoryCache[market]) {
+        return bulkHistoryCache[market];
+    }
+    if (modalHistoryPending.has(key)) return modalHistoryPending.get(key);
+    const request = (async () => {
+        let url = `/api/match/history?home=${encodeURIComponent(home)}&away=${encodeURIComponent(away)}&market=${encodeURIComponent(market)}&league=${encodeURIComponent(league || '')}&compact=1`;
+        if (/^[a-f0-9]{12}$/i.test(matchIdHash) && kickoff) {
+            url += '&match_id_hash=' + encodeURIComponent(matchIdHash) + '&kickoff=' + encodeURIComponent(kickoff);
+        }
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 18000);
+        try {
+            const response = await fetch(url, {signal:controller.signal});
+            if (!response.ok) throw new Error('History HTTP ' + response.status);
+            const data = await response.json();
+            if (!Array.isArray(data.history)) throw new Error('Invalid chart history');
+            // Cache under the captured key, never the currently selected fixture.
+            if (data.history.length) {
+                modalDataCache[key] = {data, timestamp: Date.now()};
+                const keys = Object.keys(modalDataCache);
+                keys.sort((a,b) => modalDataCache[a].timestamp - modalDataCache[b].timestamp);
+                let totalRows = keys.reduce((sum,k) => sum + modalDataCache[k].data.history.length,0);
+                while (keys.length > 24 || totalRows > 40000) {
+                    const oldKey = keys.shift();
+                    totalRows -= modalDataCache[oldKey].data.history.length;
+                    delete modalDataCache[oldKey];
+                }
+            }
+            return data;
+        } finally {
+            clearTimeout(timeout);
+        }
+    })();
+    modalHistoryPending.set(key, request);
+    try { return await request; }
+    finally { if (modalHistoryPending.get(key) === request) modalHistoryPending.delete(key); }
+}
+
+function showModalHistoryError() {
+    if (chart) { chart.destroy(); chart = null; }
+    const canvas = document.getElementById('oddsChart');
+    if (!canvas) return;
+    const wrap = canvas.closest('.chart-container') || canvas.parentElement;
+    if (!wrap) return;
+    let msg = wrap.querySelector('.chart-empty-msg');
+    if (!msg) {
+        msg = document.createElement('div');
+        msg.className = 'chart-empty-msg';
+        msg.style.cssText = 'text-align:center;padding:40px 20px;font-size:13px;';
+        wrap.appendChild(msg);
+    }
+    msg.textContent = _t('app.j.chart_history_unavailable','Grafik verisi şu anda alınamadı. Tekrar deneyin.');
+}
+
+async function loadChartWithTrends(home, away, market, league = '', reqId, matchIdHash = '', chartLibsPromise) {
+    reqId = reqId || _modalRequestId;
+    const match = selectedMatch;
+    const isCurrent = () => !(reqId && reqId !== _modalRequestId) &&
+        selectedMatch === match && selectedChartMarket === market;
+    try {
+        const libs = chartLibsPromise || (window.loadChartLibs ? window.loadChartLibs().then(() => { registerChartPlugins(); return true; }, () => false) : Promise.resolve(true));
+        // Start the data request and independent scripts in parallel.
+        const infoReady = loadModalInfoRuntime().then(() => true, () => false);
+        const chartReady = loadModalChartRuntime().then(() => true, () => false);
+        const data = await getModalHistory(home, away, market, league, matchIdHash);
+        if (!isCurrent()) return;
+        modalOddsData = data.history.length ? data.history[data.history.length-1] : null;
+        previousOddsData = data.history.length >= 2 ? data.history[data.history.length-2] : null;
+        const info = infoReady.then(ready => {
+            if (!isCurrent()) return;
+            if (ready) return updateMatchInfoCard();
+            hideSmartMoneyLoading();
+        });
+        const drawing = Promise.all([libs, chartReady]).then(([libsReady, ready]) => {
+            if (!libsReady || !ready) throw new Error("Chart runtime unavailable");
+            if (isCurrent()) return loadChart(home, away, market, league, data, reqId);
+        });
+        // Rendering the graph is not blocked on the information card.
+        const results = await Promise.allSettled([info, drawing]);
+        if (isCurrent() && results[1].status === 'rejected') throw results[1].reason;
+    } catch (e) {
+        console.error('Error loading chart with trends:', e);
+        if (isCurrent()) { showModalHistoryError(); hideSmartMoneyLoading(); }
+    } finally {
+        if (isCurrent()) hideChartLoading();
+    }
+}
+window.__sxfGetModalHistory = getModalHistory;
+window.__sxfShowModalHistoryError = showModalHistoryError;
 window.__sxfResetModalStateImpl = resetModalState;
 window.__sxfLoadAllMarketsAtOnceImpl = loadAllMarketsAtOnce;
 window.__sxfLoadChartWithTrendsImpl = loadChartWithTrends;

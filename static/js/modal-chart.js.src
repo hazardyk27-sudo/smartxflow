@@ -1,4 +1,6 @@
-window.__sxfLoadChartImpl = async function loadChart(home, away, market, league = '') {
+window.__sxfLoadChartImpl = async function loadChart(home, away, market, league = '', suppliedData = null, reqId = _modalRequestId) {
+    const match = selectedMatch;
+    const isCurrent = () => reqId === _modalRequestId && selectedMatch === match && selectedChartMarket === market;
     try {
         if (typeof Chart === 'undefined') {
             console.error('[loadChart] Chart.js not loaded, retrying...');
@@ -10,23 +12,8 @@ window.__sxfLoadChartImpl = async function loadChart(home, away, market, league 
                 return;
             }
         }
-        let data = { history: [] };
-        
-        const cacheKey = `${home}|${away}|${league}|${currentSource}`;
-        if (bulkHistoryCacheKey === cacheKey && bulkHistoryCache[market]) {
-            data = bulkHistoryCache[market];
-            console.log('[loadChart] Using bulk cache for', market);
-        } else {
-            try {
-                const response = await fetch(
-                    `/api/match/history?home=${encodeURIComponent(home)}&away=${encodeURIComponent(away)}&market=${market}&league=${encodeURIComponent(league || '')}`
-                );
-                data = await response.json();
-            } catch (e) {
-                console.log('No history data available');
-            }
-        }
-        
+        const data = suppliedData || await window.__sxfGetModalHistory(home, away, market, league);
+        if (!isCurrent()) return;
         if (!data.history) {
             data.history = [];
         }
@@ -102,30 +89,28 @@ window.__sxfLoadChartImpl = async function loadChart(home, away, market, league 
         const actualTimes = {};
         filteredHistory.forEach(h => {
             const ts = h.ScrapedAt || '';
-            const dt = toTurkeyTime(ts);
-            if (!dt || !dt.isValid()) return;
-            if (bucketMinutes <= 10) {
-                const key = dt.valueOf();
-                timeBlocks[key] = h;
-                actualTimes[key] = dt.valueOf();
-            } else {
-                const epochMinutes = Math.floor(dt.valueOf() / 60000);
-                const roundedEpoch = Math.floor(epochMinutes / bucketMinutes) * bucketMinutes;
-                const bucketKey = roundedEpoch * 60000;
-                timeBlocks[bucketKey] = h;
-                actualTimes[bucketKey] = dt.valueOf();
+            let epoch = /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(ts) ? Date.parse(ts) : NaN;
+            if (!Number.isFinite(epoch)) {
+                const dt = toTurkeyTime(ts);
+                if (!dt || !dt.isValid()) return;
+                epoch = dt.valueOf();
             }
+            const key = bucketMinutes <= 10 ? epoch : Math.floor(epoch / (bucketMinutes * 60000)) * bucketMinutes * 60000;
+            timeBlocks[key] = h;
+            actualTimes[key] = epoch;
         });
         
         const sortedKeys = Object.keys(timeBlocks).map(Number).sort((a, b) => a - b);
         const labelFormat = config.labelFormat;
+        const labelFormatter = new Intl.DateTimeFormat('en-GB', {
+            timeZone: APP_TIMEZONE, day:'2-digit', month:'2-digit',
+            hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+        });
         const labels = sortedKeys.map(k => {
-            const realTime = actualTimes[k];
-            const dt = dayjs(realTime).tz(APP_TIMEZONE);
-            if (!dt || !dt.isValid()) return '';
-            if (labelFormat === 'date') return dt.format('DD.MM');
-            if (labelFormat === 'datetime') return dt.format('DD.MM • HH:mm');
-            return dt.format('HH:mm');
+            const parts = Object.fromEntries(labelFormatter.formatToParts(actualTimes[k]).map(p => [p.type,p.value]));
+            const date = parts.day + '.' + parts.month;
+            const time = parts.hour + ':' + parts.minute;
+            return labelFormat === 'date' ? date : labelFormat === 'datetime' ? date + ' • ' + time : time;
         });
         const historyData = sortedKeys.map(k => timeBlocks[k]);
         
@@ -1068,6 +1053,9 @@ window.__sxfLoadChartImpl = async function loadChart(home, away, market, league 
         }
     } catch (error) {
         console.error('Error loading chart:', error);
+        if (isCurrent() && window.__sxfShowModalHistoryError) window.__sxfShowModalHistoryError();
+    } finally {
+        if (isCurrent()) hideChartLoading();
     }
 };
 

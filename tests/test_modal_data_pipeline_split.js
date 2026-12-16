@@ -27,7 +27,7 @@ for (const [label, text] of [['runtime', mainRuntime], ['source', mainSource]]) 
 test('modal-entry runtime owns reset, modal cache, bulk fetch, and chart-history implementations', () => {
   for (const marker of [
     'function resetModalState(',
-    'const MODAL_CACHE_TTL = 30000',
+    'const MODAL_CACHE_TTL = 60000',
     'let modalDataCache = {}',
     'function getModalCacheKey(',
     'function getModalCachedData(',

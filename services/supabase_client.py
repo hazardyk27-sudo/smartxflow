@@ -331,6 +331,70 @@ class SupabaseClient:
                     print(f"Error get_match_history from {market}_history (after {max_retries} retries): {e}")
                     return []
     
+    def get_fixture_chart_history(self, match_hash, kickoff, market):
+        """Indexed history read, scoped to a physical fixture, never partial on error."""
+        from core.hash_utils import normalize_kickoff_identity
+        if market not in ('moneyway_1x2', 'moneyway_ou25', 'moneyway_btts',
+                          'dropping_1x2', 'dropping_ou25', 'dropping_btts'):
+            raise ValueError('invalid market')
+        if not re.fullmatch(r'[a-f0-9]{12}', match_hash):
+            raise ValueError('invalid match hash')
+        target = normalize_kickoff_identity(kickoff)
+        if not target or not target.endswith('Z'):
+            raise ValueError('kickoff must have timezone')
+        if not self.is_available:
+            raise RuntimeError('history source unavailable')
+        # Legacy hash excludes kickoff; resolve the exact physical fixture first.
+        fixture_response = self._get_http_client().get(
+            self._rest_url('fixtures'), headers=self._headers(),
+            params={'match_id_hash': 'eq.' + match_hash,
+                    'select': 'fixture_uid,kickoff_utc', 'limit': 1000}, timeout=8)
+        if fixture_response.status_code != 200:
+            raise RuntimeError('fixture identity unavailable')
+        fixtures = fixture_response.json()
+        if not isinstance(fixtures, list) or len(fixtures) >= 1000:
+            raise RuntimeError('fixture identity incomplete')
+        uids = {str(row['fixture_uid']) for row in fixtures
+                if row.get('fixture_uid') and
+                normalize_kickoff_identity(row.get('kickoff_utc')) == target}
+        if len(uids) > 1:
+            raise RuntimeError('ambiguous fixture identity')
+        # Include exact timestamp variants for older records with no UID.
+        from datetime import timezone
+        from zoneinfo import ZoneInfo
+        dt = datetime.fromisoformat(target.replace('Z', '+00:00'))
+        dates = set()
+        for tz in (timezone.utc, ZoneInfo('Europe/Istanbul')):
+            local = dt.astimezone(tz)
+            for sep in ('T', ' '):
+                for precision in ('minutes', 'seconds', 'milliseconds', 'microseconds'):
+                    dates.add(local.isoformat(sep=sep, timespec=precision))
+            if tz == timezone.utc:
+                dates.update(x.replace('+00:00', 'Z') for x in list(dates) if x.endswith('+00:00'))
+        date_filter = '(' + ','.join('"' + value + '"' for value in sorted(dates)) + ')'
+        filters = {'match_id_hash': 'eq.' + match_hash, 'date': 'in.' + date_filter}
+        if uids:
+            uid = next(iter(uids))
+            if not re.fullmatch(r'[0-9a-fA-F-]{36}', uid):
+                raise RuntimeError('invalid fixture uid')
+            filters['or'] = '(fixture_uid.eq.' + uid + ',fixture_uid.is.null)'
+        out = []
+        for offset in range(0, 30000, 1000):
+            resp = self._get_http_client().get(
+                self._rest_url(market + '_history'), headers=self._headers(),
+                params={**filters, 'order': 'scraped_at.asc,id.asc', 'limit': 1000, 'offset': offset},
+                timeout=12)
+            if resp.status_code != 200:
+                raise RuntimeError('history source HTTP ' + str(resp.status_code))
+            rows = resp.json()
+            if not isinstance(rows, list):
+                raise RuntimeError('invalid history response')
+            out.extend(self._history_row_to_legacy(row, market) for row in rows
+                       if normalize_kickoff_identity(row.get('date')) == target)
+            if len(rows) < 1000:
+                return out
+        raise RuntimeError('history pagination limit exceeded')
+
     def get_match_history_bulk(
         self,
         home_team: str,

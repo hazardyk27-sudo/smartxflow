@@ -187,6 +187,36 @@ def set_history_cache(match_key, data):
         _server_history_cache[match_key] = data
         _server_history_cache_time[match_key] = time.time()
 
+# Separate bounded cache for large single-fixture chart responses.
+_fixture_chart_cache = {}
+_FIXTURE_CHART_CACHE_MAX_ROWS = 60000
+_FIXTURE_CHART_CACHE_MAX_ENTRIES = 24
+
+def get_fixture_chart_cache(key):
+    with _cache_lock:
+        entry = _fixture_chart_cache.get(key)
+        if entry and time.monotonic() - entry[0] < SERVER_HISTORY_CACHE_TTL:
+            return entry[1]
+        _fixture_chart_cache.pop(key, None)
+        return None
+
+def set_fixture_chart_cache(key, payload):
+    rows = len(payload['history'])
+    if not rows or rows > _FIXTURE_CHART_CACHE_MAX_ROWS:
+        return
+    with _cache_lock:
+        now = time.monotonic()
+        for k, entry in list(_fixture_chart_cache.items()):
+            if now - entry[0] >= SERVER_HISTORY_CACHE_TTL:
+                _fixture_chart_cache.pop(k, None)
+        _fixture_chart_cache.pop(key, None)
+        while _fixture_chart_cache and (
+                len(_fixture_chart_cache) >= _FIXTURE_CHART_CACHE_MAX_ENTRIES or
+                sum(entry[2] for entry in _fixture_chart_cache.values()) + rows > _FIXTURE_CHART_CACHE_MAX_ROWS):
+            _fixture_chart_cache.pop(next(iter(_fixture_chart_cache)))
+        _fixture_chart_cache[key] = (now, payload, rows)
+
+
 def _purge_expired_caches():
     """Remove expired entries from all server-side caches to prevent memory leaks"""
     import gc as _gc
@@ -2702,8 +2732,38 @@ def get_match_history():
     market = request.args.get('market', 'moneyway_1x2')
     league = request.args.get('league', '')
     
-    history = db.get_match_history(home, away, market, league)
-    
+    if market not in ('moneyway_1x2', 'moneyway_ou25', 'moneyway_btts',
+                      'dropping_1x2', 'dropping_ou25', 'dropping_btts'):
+        return jsonify(error='INVALID_MARKET'), 400
+    match_hash = request.args.get('match_id_hash', '').lower()
+    kickoff = request.args.get('kickoff', '')
+    cache_key = None
+    compact = request.args.get('compact') == '1'
+    if match_hash or kickoff:
+        from core.hash_utils import normalize_kickoff_identity, make_match_id_hash
+        target = normalize_kickoff_identity(kickoff)
+        if (not home or not away or not league or not target.endswith('Z')
+                or match_hash != make_match_id_hash(home, away, league)):
+            return jsonify(error='INVALID_FIXTURE_IDENTITY'), 400
+        cache_key = f'single:v2:{match_hash}:{target}:{market}:{int(compact)}'
+        cached = get_fixture_chart_cache(cache_key)
+        if cached is not None:
+            return jsonify(cached)
+        try:
+            history = db.supabase.get_fixture_chart_history(match_hash, kickoff, market)
+        except Exception as exc:
+            app.logger.warning('Fixture chart history unavailable: %s', type(exc).__name__)
+            return jsonify(error='HISTORY_TEMPORARILY_UNAVAILABLE'), 503
+    else:
+        # Legacy clients without a physical fixture identity retain their old contract.
+        history = db.get_match_history(home, away, market, league)
+
+    if compact:
+        payload = {'history': history}
+        if cache_key and history:
+            set_fixture_chart_cache(cache_key, payload)
+        return jsonify(payload)
+
     chart_data = {
         'labels': [],
         'datasets': []
@@ -2772,10 +2832,10 @@ def get_match_history():
                     'fill': False
                 })
     
-    return jsonify({
-        'history': history,
-        'chart_data': chart_data
-    })
+    payload = {'history': history, 'chart_data': chart_data}
+    if cache_key and history:
+        set_fixture_chart_cache(cache_key, payload)
+    return jsonify(payload)
 
 
 @app.route('/api/scrape', methods=['POST'])
