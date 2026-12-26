@@ -1,0 +1,369 @@
+{
+  "words": {
+    "about": [
+      "SmartXFlow nedir?",
+      "What is SmartXFlow?",
+      "Was ist SmartXFlow?",
+      "Qu’est-ce que SmartXFlow ?",
+      "Wat is SmartXFlow?",
+      "Cos’è SmartXFlow?",
+      "¿Qué es SmartXFlow?"
+    ],
+    "odds": [
+      "Oran analizi",
+      "Odds analysis",
+      "Quotenanalyse",
+      "Analyse des cotes",
+      "Odds-analyse",
+      "Analisi delle quote",
+      "Análisis de cuotas"
+    ],
+    "money": [
+      "Para akışı",
+      "Money flow",
+      "Geldflüsse",
+      "Flux d’argent",
+      "Geldstromen",
+      "Flussi di denaro",
+      "Flujo de dinero"
+    ],
+    "live": [
+      "Canlı takip ve alarmlar",
+      "In-play tracking & alerts",
+      "Live-Tracking und Alarme",
+      "Suivi en direct et alertes",
+      "Live tracking en meldingen",
+      "Monitoraggio live e avvisi",
+      "Seguimiento en directo y alertas"
+    ],
+    "signal": [
+      "Sinyal Motorları",
+      "Signal Engines",
+      "Signalmotoren",
+      "Moteurs de signaux",
+      "Signaalengines",
+      "Motori di segnali",
+      "Motores de señales"
+    ],
+    "signalGuide": [
+      "Sinyalleri anlamak",
+      "Understanding signals",
+      "Signale verstehen",
+      "Comprendre les signaux",
+      "Signalen begrijpen",
+      "Comprendere i segnali",
+      "Comprender las señales"
+    ],
+    "signalDesc": [
+      "Motorların neyi işaretlediğini ve verileri nasıl değerlendirdiğini öğrenin.",
+      "Learn what engines flag and how they evaluate data.",
+      "Erfahren Sie, was Motoren markieren und wie sie Daten bewerten.",
+      "Comprenez ce que les moteurs signalent et comment ils évaluent les données.",
+      "Leer wat engines markeren en hoe ze data beoordelen.",
+      "Scopri cosa segnalano i motori e come valutano i dati.",
+      "Aprende qué señalan los motores y cómo evalúan los datos."
+    ],
+    "signal1": [
+      "Motorlar farklı veri örüntülerini tanımlı kurallarla değerlendirir. Bir sinyal, maçın bu koşulları karşıladığı anlamına gelir.",
+      "Engines evaluate different data patterns against defined rules. A signal means a match meets those conditions.",
+      "Motoren prüfen Datenmuster anhand fester Regeln. Ein Signal zeigt, dass ein Spiel diese Bedingungen erfüllt.",
+      "Les moteurs évaluent des motifs selon des règles définies. Un signal indique qu’un match remplit ces conditions.",
+      "Engines toetsen datapatronen aan vaste regels. Een signaal betekent dat een wedstrijd aan die voorwaarden voldoet.",
+      "I motori valutano schemi di dati secondo regole definite. Un segnale indica che una partita soddisfa tali condizioni.",
+      "Los motores evalúan patrones con reglas definidas. Una señal indica que un partido cumple esas condiciones."
+    ],
+    "signal2": [
+      "Sinyal, alarmdan farklıdır: alarm belirli bir hareketi, motor ise bir analiz kuralını işaretler. Eksik veri sinyal oluşmasını engelleyebilir.",
+      "A signal differs from an alert: alerts flag a movement, engines evaluate a rule. Missing data may prevent a signal.",
+      "Ein Alarm markiert eine Bewegung; ein Motor prüft eine Regel. Fehlende Daten können ein Signal verhindern.",
+      "Une alerte signale un mouvement ; un moteur vérifie une règle. Des données manquantes peuvent empêcher un signal.",
+      "Een melding markeert een beweging; een engine toetst een regel. Ontbrekende data kunnen een signaal verhinderen.",
+      "Un avviso segnala un movimento; un motore verifica una regola. Dati mancanti possono impedire un segnale.",
+      "Una alerta señala un movimiento; un motor evalúa una regla. La falta de datos puede impedir una señal."
+    ],
+    "limit": [
+      "Bu veriler maç sonucunu veya kazancı garanti etmez.",
+      "These data do not guarantee outcomes or profit.",
+      "Diese Daten garantieren weder Ergebnisse noch Gewinne.",
+      "Ces données ne garantissent ni résultat ni gain.",
+      "Deze data garanderen geen uitslag of winst.",
+      "Questi dati non garantiscono risultati o profitti.",
+      "Estos datos no garantizan resultados ni ganancias."
+    ],
+    "guideCount": [
+      "Piyasa verilerini adım adım keşfedin.",
+      "Explore market data step by step.",
+      "Marktdaten Schritt für Schritt entdecken.",
+      "Découvrez les données étape par étape.",
+      "Ontdek marktdata stap voor stap.",
+      "Esplora i dati passo dopo passo.",
+      "Explora los datos paso a paso."
+    ],
+    "read": [
+      "Rehberi oku",
+      "Read guide",
+      "Leitfaden lesen",
+      "Lire le guide",
+      "Lees de gids",
+      "Leggi la guida",
+      "Leer guía"
+    ],
+    "record": [
+      "Kayıtlı örnek · Güncel akış değil",
+      "Archived example · Not a live feed",
+      "Archivbeispiel · Kein Live-Feed",
+      "Exemple archivé · Pas de flux direct",
+      "Archiefvoorbeeld · Geen live feed",
+      "Esempio storico · Non in diretta",
+      "Ejemplo archivado · No en directo"
+    ],
+    "signalNote": [
+      "Motor tanımları · Önizleme",
+      "Engine definitions · Preview",
+      "Motordefinitionen · Vorschau",
+      "Définitions · Aperçu",
+      "Enginedefinities · Voorbeeld",
+      "Definizioni · Anteprima",
+      "Definiciones · Vista previa"
+    ],
+    "coreSummary": [
+      "Piyasa takibi",
+      "Market monitoring",
+      "Marktüberwachung",
+      "Suivi du marché",
+      "Marktmonitoring",
+      "Monitoraggio del mercato",
+      "Seguimiento del mercado"
+    ],
+    "proSummary": [
+      "Core özellikleri dahil",
+      "All Core features included",
+      "Alle Core-Funktionen enthalten",
+      "Toutes les fonctions Core incluses",
+      "Alle Core-functies inbegrepen",
+      "Tutte le funzioni Core incluse",
+      "Todas las funciones Core incluidas"
+    ],
+    "plans": [
+      "Paketleri karşılaştır",
+      "Compare plans",
+      "Tarife vergleichen",
+      "Comparer les offres",
+      "Vergelijk abonnementen",
+      "Confronta i piani",
+      "Comparar planes"
+    ],
+    "planTitle": [
+      "İhtiyacınıza uygun paket",
+      "Choose your plan",
+      "Wählen Sie Ihren Tarif",
+      "Choisissez votre offre",
+      "Kies je abonnement",
+      "Scegli il tuo piano",
+      "Elige tu plan"
+    ],
+    "oddsIntro": [
+      "Oran, bir seçeneğin fiyatıdır. Değişimi zaman içinde izleyin; tek bir hareket sonucu açıklamaz.",
+      "Odds are the price of a selection. Track changes over time; one move does not explain an outcome.",
+      "Quoten sind der Preis einer Auswahl. Verfolgen Sie Änderungen im Zeitverlauf; eine Bewegung erklärt kein Ergebnis.",
+      "Une cote est le prix d’une sélection. Suivez son évolution ; un mouvement ne suffit pas à expliquer un résultat.",
+      "Odds zijn de prijs van een selectie. Volg veranderingen; één beweging verklaart geen uitslag.",
+      "La quota è il prezzo di una selezione. Osservane le variazioni; un movimento non spiega un risultato.",
+      "La cuota es el precio de una selección. Observa sus cambios; un movimiento no explica un resultado."
+    ],
+    "oddsRead": [
+      "Oran düştüğünde fiyat azalır; yükseldiğinde artar. Haberler, talep veya risk yönetimi etkili olabilir. Tek başına oran, parayı kimin yatırdığını göstermez.",
+      "A falling price means shorter odds; a rising price means longer odds. News, demand or risk management may contribute. Odds alone do not identify who placed money.",
+      "Sinkende Quoten bedeuten einen niedrigeren Preis; steigende einen höheren. Nachrichten, Nachfrage oder Risikomanagement können wirken. Quoten zeigen nicht, wer Geld eingesetzt hat.",
+      "Une baisse réduit la cote, une hausse l’augmente. Actualité, demande ou gestion du risque peuvent intervenir. La cote seule n’identifie pas les parieurs.",
+      "Dalende odds betekenen een lagere prijs; stijgende een hogere. Nieuws, vraag of risicobeheer kan meespelen. Odds tonen niet wie geld inzet.",
+      "Quote in calo indicano un prezzo minore, quote in aumento uno maggiore. Notizie, domanda o gestione del rischio possono incidere. Le quote non identificano chi punta.",
+      "Una bajada reduce el precio y una subida lo aumenta. Noticias, demanda o gestión de riesgo pueden influir. Las cuotas no identifican quién apuesta."
+    ],
+    "oddsExample": [
+      "Örnek: 2,00 → 1,80. Oran %10 düşmüştür. Bu değişim, maç sonucunun kesinleştiği anlamına gelmez.",
+      "Example: 2.00 → 1.80. The odds fell by 10%. This does not determine the match outcome.",
+      "Beispiel: 2,00 → 1,80. Die Quote sank um 10 %. Das bestimmt nicht den Spielausgang.",
+      "Exemple : 2,00 → 1,80. La cote baisse de 10 %. Cela ne détermine pas le résultat.",
+      "Voorbeeld: 2,00 → 1,80. De odds dalen 10%. Dat bepaalt de uitslag niet.",
+      "Esempio: 2,00 → 1,80. La quota scende del 10%. Ciò non determina il risultato.",
+      "Ejemplo: 2,00 → 1,80. La cuota baja un 10%. Esto no determina el resultado."
+    ],
+    "odds3": [
+      "Düşüşün büyüklüğünü, zamanını ve geçmiş hacmi birlikte inceleyin. Düşüşün nedeni yalnızca bu verilerden kesin olarak belirlenemez.",
+      "Compare the size and timing of the drop with recorded volume. The reason cannot be established from these data alone.",
+      "Vergleichen Sie Stärke und Zeitpunkt mit dem Volumen. Die Ursache lässt sich daraus allein nicht bestimmen.",
+      "Comparez l’ampleur et le moment de la baisse au volume. Ces seules données ne suffisent pas à en établir la cause.",
+      "Vergelijk omvang en timing met het volume. De oorzaak kan hiermee niet zeker worden vastgesteld.",
+      "Confronta entità e tempi del calo con il volume. Questi dati da soli non ne stabiliscono la causa.",
+      "Compara magnitud y momento de la caída con el volumen. Estos datos por sí solos no determinan su causa."
+    ],
+    "moneyIntro": [
+      "Moneyway, kaydedilen toplam tutarı ve seçeneklere dağılımını gösterir. Tüm bahis piyasasının eksiksiz görünümü değildir.",
+      "Moneyway shows recorded volume and its distribution by selection. It is not a complete view of the entire betting market.",
+      "Moneyway zeigt erfasstes Volumen und dessen Verteilung. Es bildet nicht den gesamten Wettmarkt ab.",
+      "Moneyway indique le volume enregistré et sa répartition. Il ne représente pas l’ensemble du marché.",
+      "Moneyway toont geregistreerd volume en verdeling. Het omvat niet de hele markt.",
+      "Moneyway mostra volume registrato e distribuzione. Non rappresenta l’intero mercato.",
+      "Moneyway muestra volumen registrado y distribución. No representa todo el mercado."
+    ],
+    "moneyRead": [
+      "Yüksek para yüzdesi, toplam hacim bilinmeden yeterli değildir. Pay ve tutarı ayrı ayrı okuyun.",
+      "A high money share is not sufficient without total volume. Read share and amount separately.",
+      "Ein hoher Geldanteil reicht ohne Gesamtvolumen nicht aus. Anteil und Betrag getrennt betrachten.",
+      "Une part élevée ne suffit pas sans volume total. Examinez part et montant séparément.",
+      "Een hoog geldaandeel is niet genoeg zonder totaal volume. Lees aandeel en bedrag apart.",
+      "Una quota elevata non basta senza il volume totale. Leggi percentuale e importo separatamente.",
+      "Un porcentaje alto no basta sin el volumen total. Lee porcentaje e importe por separado."
+    ],
+    "moneyExample": [
+      "Örnek: £1.000 toplam hacmin %60’ı £600’dür. £10.000 hacimde aynı pay £6.000 eder.",
+      "Example: 60% of £1,000 is £600. The same share of £10,000 is £6,000.",
+      "Beispiel: 60 % von £1.000 sind £600. Bei £10.000 sind es £6.000.",
+      "Exemple : 60 % de £1 000 font £600. Sur £10 000, cela fait £6 000.",
+      "Voorbeeld: 60% van £1.000 is £600. Bij £10.000 is dat £6.000.",
+      "Esempio: il 60% di £1.000 è £600. Su £10.000 è £6.000.",
+      "Ejemplo: el 60% de £1.000 son £600. De £10.000 son £6.000."
+    ],
+    "money2": [
+      "Para payı ile oran aynı veya farklı yönde değişebilir. Bu ilişki, inceleme için bir veri örüntüsüdür; içeriden bilgi veya manipülasyon kanıtı değildir.",
+      "Money share and odds can move together or diverge. This is a pattern to examine, not proof of insider information or manipulation.",
+      "Geldanteile und Quoten können sich gemeinsam oder unterschiedlich entwickeln. Das ist ein Datenmuster, kein Beweis für Insiderwissen oder Manipulation.",
+      "Parts d’argent et cotes peuvent converger ou diverger. C’est un motif à examiner, pas une preuve d’information privilégiée ou de manipulation.",
+      "Geldaandeel en odds kunnen samen of uiteen bewegen. Dit is een patroon, geen bewijs van voorkennis of manipulatie.",
+      "Percentuali e quote possono convergere o divergere. È uno schema da esaminare, non una prova di informazioni riservate o manipolazione.",
+      "Porcentaje y cuotas pueden converger o divergir. Es un patrón, no prueba de información privilegiada o manipulación."
+    ],
+    "liveIntro": [
+      "Alarmlar belirli hacim, oran veya para dağılımı değişikliklerini işaretler. Canlı veriler mevcut olduğunda ayrıca incelenebilir.",
+      "Alerts flag defined changes in volume, odds or money distribution. In-play data can be reviewed when available.",
+      "Alarme markieren definierte Änderungen von Volumen, Quoten oder Geldverteilung. Live-Daten können bei Verfügbarkeit geprüft werden.",
+      "Les alertes signalent des variations définies de volume, de cotes ou de répartition. Les données en direct sont consultables lorsqu’elles sont disponibles.",
+      "Meldingen markeren vastgelegde veranderingen in volume, odds of verdeling. Live data is te bekijken indien beschikbaar.",
+      "Gli avvisi segnalano variazioni definite di volume, quote o distribuzione. I dati live sono consultabili quando disponibili.",
+      "Las alertas señalan cambios definidos de volumen, cuotas o distribución. Los datos en directo se consultan cuando están disponibles."
+    ],
+    "live1": [
+      "Dropping Odds oran düşüşünü, Big Money olağan dışı para girişini, Volume Shock hacimdeki ani değişimi işaretler. Alarmın anlamı kullanılan kurala bağlıdır.",
+      "Dropping Odds flags a price drop; Big Money flags unusually large inflows; Volume Shock flags sudden volume changes. Meaning depends on the rule.",
+      "Dropping Odds markiert Quotenrückgänge, Big Money große Zuflüsse und Volume Shock plötzliche Volumenänderungen. Die Bedeutung hängt von der Regel ab.",
+      "Dropping Odds signale une baisse, Big Money un afflux important et Volume Shock une variation soudaine de volume. Le sens dépend de la règle.",
+      "Dropping Odds markeert een daling, Big Money grote instroom en Volume Shock plotselinge volumewijzigingen. De betekenis hangt af van de regel.",
+      "Dropping Odds segnala un calo, Big Money flussi elevati e Volume Shock variazioni improvvise di volume. Il significato dipende dalla regola.",
+      "Dropping Odds señala caídas, Big Money entradas grandes y Volume Shock cambios bruscos de volumen. El significado depende de la regla."
+    ],
+    "live2": [
+      "Maç içindeki oran değişimlerini skor ve maç zamanı ile birlikte okuyun. Kayıtların güncelliğini ve veri kapsamını kontrol edin.",
+      "Read in-play changes alongside score and match time. Check data freshness and coverage.",
+      "Live-Änderungen zusammen mit Spielstand und Spielzeit betrachten. Aktualität und Abdeckung prüfen.",
+      "Lisez les variations en direct avec le score et le temps de jeu. Vérifiez la fraîcheur et la couverture des données.",
+      "Bekijk live wijzigingen naast stand en speeltijd. Controleer actualiteit en dekking.",
+      "Leggi le variazioni live insieme a punteggio e tempo di gioco. Verifica aggiornamento e copertura.",
+      "Lee cambios en directo junto al marcador y el tiempo de juego. Comprueba actualidad y cobertura."
+    ],
+    "live3": [
+      "Alarmı açın, ilgili maçın geçmişini inceleyin ve hareketin bağlamını kontrol edin. Bir alarm kesin sonuç tahmini değildir.",
+      "Open the alert, review the match history and check the context. An alert is not a certain outcome prediction.",
+      "Öffnen Sie den Alarm, prüfen Sie den Spielverlauf und Kontext. Ein Alarm ist keine sichere Prognose.",
+      "Ouvrez l’alerte, examinez l’historique et le contexte. Une alerte n’est pas une prédiction certaine.",
+      "Open de melding, bekijk de wedstrijdhistorie en context. Een melding is geen zekere voorspelling.",
+      "Apri l’avviso, esamina lo storico e il contesto. Un avviso non è una previsione certa.",
+      "Abre la alerta, revisa el historial y contexto. Una alerta no es una predicción segura."
+    ],
+    "example": [
+      "Temsili örnek",
+      "Illustrative example",
+      "Rechenbeispiel",
+      "Exemple illustratif",
+      "Rekenvoorbeeld",
+      "Esempio illustrativo",
+      "Ejemplo ilustrativo"
+    ]
+  },
+  "engines": [
+    [
+      "EM",
+      "Early Money Core",
+      "engine_early_core_desc",
+      "cat_money"
+    ],
+    [
+      "EM2",
+      "Early Money Core V2",
+      "engine_early_core_v2_desc",
+      "cat_money"
+    ],
+    [
+      "V1",
+      "1X2 Concentration V1",
+      "engine_v1_desc",
+      "cat_1x2"
+    ],
+    [
+      "V2",
+      "1X2 Concentration V2",
+      "engine_v2_desc",
+      "cat_1x2"
+    ],
+    [
+      "HC",
+      "Heavy Concentration",
+      "engine_heavy_desc",
+      "cat_1x2"
+    ],
+    [
+      "ST",
+      "Surprise Team",
+      "engine_surprise_desc",
+      "cat_1x2"
+    ],
+    [
+      "EK3",
+      "EKOL 3",
+      "engine_ekol3_desc",
+      "cat_1x2"
+    ],
+    [
+      "O2",
+      "Stable Over 2.5",
+      "engine_stable_over_desc",
+      "cat_over"
+    ],
+    [
+      "PO",
+      "Premium Over 2.5",
+      "engine_premium_over_desc",
+      "cat_over"
+    ],
+    [
+      "P70",
+      "Premium Over · Min 1.70",
+      "engine_premium_min_desc",
+      "cat_over"
+    ],
+    [
+      "OVS",
+      "OVER STRONG",
+      "engine_over_strong_desc",
+      "cat_over"
+    ],
+    [
+      "KG",
+      "BTTS Yes",
+      "engine_btts_desc",
+      "cat_btts"
+    ],
+    [
+      "UR",
+      "UNDER RADAR",
+      "engine_ur_desc",
+      "cat_1x2"
+    ],
+    [
+      "5X",
+      "5X DRAW FLOW",
+      "engine_5x_desc",
+      "cat_1x2"
+    ]
+  ]
+}

@@ -11,3 +11,7 @@ from core.web_supabase_server_credentials import install_web_server_service_role
 install_web_server_service_role_guard()
 
 from app import app  # noqa: E402,F401  (must import after the runtime guard)
+
+# Keep production routes and session/payment safeguards unchanged.
+from scripts.website_design import install as install_website_design
+install_website_design(app)

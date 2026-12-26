@@ -738,7 +738,9 @@
       "engine_ekol3_name": "EKOL 3",
       "engine_ekol3_desc": "T-8/T-7/T-6 money inflow acceleration and odds confirmation",
       "engine_over_strong_name": "OVER STRONG",
-      "engine_over_strong_desc": "Over 2.5 money share retention and BTTS odds confirmation"
+      "engine_over_strong_desc": "Over 2.5 money share retention and BTTS odds confirmation",
+      "engine_5x_desc": "T-8 · 5× league average · 80%+ money share · draw flow ≤20% · Test",
+      "engine_ur_desc": "T-16 / T-12 / T-8 · 5× league average · 90%+ money share · 1.40–3.00"
     },
     "live": {
       "pro_gerekli": "<strong>Pro</strong> membership is required for live data",

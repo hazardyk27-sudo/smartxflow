@@ -738,7 +738,9 @@
       "engine_ekol3_name": "EKOL 3",
       "engine_ekol3_desc": "Beschleunigter Geldeinsatz bei T-8/T-7/T-6 und Quotenbestätigung",
       "engine_over_strong_name": "OVER STRONG",
-      "engine_over_strong_desc": "Stabiler Geldanteil bei Über 2,5 und BTTS-Quotenbestätigung"
+      "engine_over_strong_desc": "Stabiler Geldanteil bei Über 2,5 und BTTS-Quotenbestätigung",
+      "engine_5x_desc": "T-8 · 5× Ligadurchschnitt · ≥80% Geldanteil · Remisanteil ≤20% · Test",
+      "engine_ur_desc": "T-16 / T-12 / T-8 · 5× Ligadurchschnitt · ≥90% Geldanteil · 1,40–3,00"
     },
     "live": {
       "pro_gerekli": "Für Live-Daten ist eine <strong>Pro</strong>-Mitgliedschaft erforderlich",

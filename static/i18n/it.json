@@ -738,7 +738,9 @@
       "engine_ekol3_name": "EKOL 3",
       "engine_ekol3_desc": "Accelerazione dei flussi di denaro a T-8/T-7/T-6 e conferma delle quote",
       "engine_over_strong_name": "OVER STRONG",
-      "engine_over_strong_desc": "Tenuta della quota di denaro su Over 2,5 e conferma delle quote GG"
+      "engine_over_strong_desc": "Tenuta della quota di denaro su Over 2,5 e conferma delle quote GG",
+      "engine_5x_desc": "T-8 · 5× media del campionato · quota denaro ≥80% · pareggio ≤20% · Test",
+      "engine_ur_desc": "T-16 / T-12 / T-8 · 5× media del campionato · quota denaro ≥90% · 1,40–3,00"
     },
     "live": {
       "pro_gerekli": "Per i dati in diretta è necessario un abbonamento <strong>Pro</strong>",

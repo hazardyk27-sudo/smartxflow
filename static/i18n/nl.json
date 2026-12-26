@@ -738,7 +738,9 @@
       "engine_ekol3_name": "EKOL 3",
       "engine_ekol3_desc": "Versnelling van de geldinstroom bij T-8/T-7/T-6 en oddsbevestiging",
       "engine_over_strong_name": "OVER STRONG",
-      "engine_over_strong_desc": "Behoud van het geldaandeel op Over 2,5 en BTTS-oddsbevestiging"
+      "engine_over_strong_desc": "Behoud van het geldaandeel op Over 2,5 en BTTS-oddsbevestiging",
+      "engine_5x_desc": "T-8 · 5× competitiegemiddelde · ≥80% geldaandeel · gelijkspel ≤20% · Test",
+      "engine_ur_desc": "T-16 / T-12 / T-8 · 5× competitiegemiddelde · ≥90% geldaandeel · 1,40–3,00"
     },
     "live": {
       "pro_gerekli": "Voor livegegevens is een <strong>Pro</strong>-abonnement vereist",

@@ -738,7 +738,9 @@
       "engine_ekol3_name": "EKOL 3",
       "engine_ekol3_desc": "Aceleración del dinero en T-8/T-7/T-6 y confirmación de cuotas",
       "engine_over_strong_name": "OVER STRONG",
-      "engine_over_strong_desc": "Persistencia del porcentaje de dinero en Más de 2,5 y confirmación de cuotas Ambos Marcan"
+      "engine_over_strong_desc": "Persistencia del porcentaje de dinero en Más de 2,5 y confirmación de cuotas Ambos Marcan",
+      "engine_5x_desc": "T-8 · 5× media de liga · cuota de dinero ≥80% · empate ≤20% · Prueba",
+      "engine_ur_desc": "T-16 / T-12 / T-8 · 5× media de liga · cuota de dinero ≥90% · 1,40–3,00"
     },
     "live": {
       "pro_gerekli": "Se requiere una suscripción <strong>Pro</strong> para los datos en vivo",

@@ -738,7 +738,9 @@
       "engine_ekol3_name": "EKOL 3",
       "engine_ekol3_desc": "T-8/T-7/T-6 para girişi ivmesi ve oran teyidi",
       "engine_over_strong_name": "OVER STRONG",
-      "engine_over_strong_desc": "Üst 2.5 para payı kalıcılığı ve KG VAR oran teyidi"
+      "engine_over_strong_desc": "Üst 2.5 para payı kalıcılığı ve KG VAR oran teyidi",
+      "engine_5x_desc": "T-8 · Lig ortalamasının 5 katı · %80+ para payı · Beraberlik payı ≤%20 · Test",
+      "engine_ur_desc": "T-16 / T-12 / T-8 · Lig ortalamasının 5 katı · %90+ para payı · 1,40–3,00"
     },
     "live": {
       "pro_gerekli": "Canlı veriler için <strong>Pro</strong> üyelik gerekmektedir",
