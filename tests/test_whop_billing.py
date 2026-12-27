@@ -44,7 +44,17 @@ class BillingTests(unittest.TestCase):
             self.assertFalse(w.membership_record(self.event(status=status))["p_active"])
         self.assertFalse(w.membership_record(self.event(variant_id="plan_other"))["p_active"])
         with self.assertRaises(ValueError): w.membership_record(self.event(metadata={"customer_id":USER,"sxf_binding":"wrong"}))
-    def test_checkout(self):
+    def test_night(self):
+        for hour,minute,expected in [(23,59,False),(0,0,True),(4,59,True),(5,0,False)]:
+            self.assertEqual(w.night_window(datetime(2026,12,28,hour,minute,tzinfo=timezone.utc)),expected)
+        with patch.object(w.httpx, "post") as post, patch.object(w,"night_window",return_value=False):
+            with self.assertRaises(ValueError): w.create_checkout(USER,w.NIGHT)
+            post.assert_not_called()
+        self.assertEqual(w.membership_record(self.event(variant_id=w.PLANS[w.NIGHT][0],product_id=w.PLANS[w.NIGHT][1]))["p_plan"],"core")
+
+    @patch.dict(os.environ, {"SXF_WHOP_NIGHT_ENABLED":"1"})
+    @patch.object(w, "night_window",return_value=True)
+    def test_checkout(self, window):
         with patch.object(w.httpx,"post") as post:
             post.return_value.json.return_value={"purchase_url":"https://whop.com/checkout/test"}
             for selection in w.PLANS:
@@ -67,9 +77,11 @@ class BillingTests(unittest.TestCase):
         e.globals["asset_v"]=lambda _: "test"
         t=e.get_template("pricing.html")
         for enabled in [False,True]:
-            s=t.render(whop_enabled=enabled,whop_csrf="test")
+            s=t.render(whop_enabled=enabled,night_enabled=enabled,whop_csrf="test")
+            self.assertIn("€3.99",s)
+            self.assertNotIn('value="core-night"', t.render(whop_enabled=True,night_enabled=False))
             self.assertEqual('data-whop-checkout="1"' in s,enabled)
-            self.assertEqual(s.count('action="/billing/whop/checkout"'),2 if enabled else 0)
+            self.assertEqual(s.count('action="/billing/whop/checkout"'),3 if enabled else 0)
             for price in ("€19.90", "€199", "€29.90", "€299"):
                 self.assertIn(price, s)
             for old in ("₺599,90", "₺799,90", "openPaymentModal(this)", "pricing.faq.a2"):

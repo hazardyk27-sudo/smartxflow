@@ -1144,7 +1144,9 @@ def pricing_page():
     if enabled:
         import secrets
         session.setdefault('whop_checkout_csrf', secrets.token_urlsafe(32))
-    return render_template('pricing.html', whop_enabled=enabled, whop_csrf=session.get('whop_checkout_csrf', ''))
+    return render_template('pricing.html', whop_enabled=enabled,
+                           night_enabled=enabled and whop_billing.night_enabled(),
+                           night_epoch=whop_billing.time.time(), whop_csrf=session.get('whop_checkout_csrf', ''))
 
 @app.route('/billing/whop/checkout', methods=['POST'])
 def whop_checkout():
@@ -1162,6 +1164,8 @@ def whop_checkout():
     if auth_helpers.is_membership_active(profile):
         return redirect('/account')
     selection = request.form.get('selection', '')
+    if selection == whop_billing.NIGHT and not (whop_billing.night_enabled() and whop_billing.night_window()):
+        return redirect('/pricing#night-pass', code=303)
     if selection not in whop_billing.PLANS:
         return 'Invalid plan', 400
     try:

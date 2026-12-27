@@ -1024,6 +1024,15 @@
         }
         .pricing-grid ~ .v15-payment-note{display:none!important}
         .whop-plan-form{display:grid;gap:10px}.whop-plan-form button{width:100%;cursor:pointer;font:inherit;text-align:center;border-radius:6px;}
+        #night-pass{max-width:1020px;margin:0 auto 20px;background:#101713;border:1px solid #28503b;padding:24px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap;color:#f6faf7}
+        #night-pass h2{font-size:22px;margin:0 0 7px;color:#fff}
+        #night-pass p{margin:4px 0;color:#c1cec6;font-size:14px;line-height:1.5}
+        #night-pass strong{color:#49ef99;font-size:25px;white-space:nowrap}
+        #night-pass .night-info{flex:1 1 330px}
+        #night-pass .night-time{font-variant-numeric:tabular-nums;color:#49ef99}
+        #night-pass [hidden]{display:none!important}
+        #night-pass button{cursor:pointer;padding:12px 18px;border:0;color:#06150e;background:#49ef99;font-weight:700}
+        @media(max-width:600px){ #night-pass{padding:18px;gap:10px}}
     </style>
 </head>
 <body>
@@ -1087,6 +1096,50 @@
 
 
 
+        <section id="night-pass" aria-labelledby="night-title" data-now="{{ night_epoch|default(0) }}">
+            <div class="night-info">
+                <h2 id="night-title">CORE Night Pass</h2>
+                <p id="night-terms">€3,99 her 3 günde bir otomatik yenilenir. CORE erişimi gün boyu geçerlidir.</p>
+                <p><span id="night-hours">Yeni abonelikler</span> · 03:00–08:00 (UTC+3)</p>
+            </div>
+            <div><strong>€3.99</strong><p id="night-clock" class="night-time" role="timer"></p>
+            {% if whop_enabled and night_enabled %}
+            <form hidden method="post" action="/billing/whop/checkout">
+                <input type="hidden" name="csrf" value="{{ whop_csrf }}">
+                <button type="submit" name="selection" value="core-night" data-i18n="pricing.whop.subscribe">Abone ol</button>
+            </form>
+            {% else %}
+            <p id="night-paused">Satış henüz açılmadı</p>
+            {% endif %}
+            </div>
+        </section>
+        <script>
+        (() => {
+          const box=document.getElementById('night-pass'), form=box.querySelector('form');
+          const start=Number(box.dataset.now)*1000||Date.now(), origin=performance.now();
+          const labels={
+            tr:['Her 3 günde bir otomatik yenilenir. Gün boyu CORE erişimi.','Yeni abonelikler','Açılışa','Kapanışa','Satış henüz açılmadı','Satış aralığına','Satış aralığının bitimine'],
+            en:['Renews automatically every 3 days. Full CORE access around the clock.','New subscriptions','Opens in','Closes in','Sales not yet active','Next window in','Window ends in'],
+            de:['Automatische Verlängerung alle 3 Tage. CORE rund um die Uhr.','Neue Abos','Öffnet in','Schließt in','Verkauf noch nicht aktiv','Zeitfenster in','Zeitfenster endet in'],
+            fr:['Renouvellement automatique tous les 3 jours. Accès CORE 24 h/24.','Nouveaux abonnements','Ouverture dans','Fermeture dans','Vente pas encore ouverte','Prochain créneau dans','Fin du créneau dans'],
+            it:['Rinnovo automatico ogni 3 giorni. Accesso CORE 24 ore su 24.','Nuovi abbonamenti','Apre tra','Chiude tra','Vendite non ancora attive','Prossima fascia tra','Fine fascia tra'],
+            es:['Renovación automática cada 3 días. Acceso CORE las 24 horas.','Nuevas suscripciones','Abre en','Cierra en','Venta aún no disponible','Próxima franja en','Fin de franja en'],
+            nl:['Automatische verlenging elke 3 dagen. Altijd toegang tot CORE.','Nieuwe abonnementen','Opent over','Sluit over','Verkoop nog niet actief','Volgend tijdvak over','Tijdvak eindigt over']
+          };
+          function tick(){
+            const l=labels[document.documentElement.lang]||labels.en;
+            const sec=Math.floor((start+performance.now()-origin)/1000+10800)%86400;
+            const open=sec>=10800&&sec<28800;
+            const left=(open?28800:sec<10800?10800:97200)-sec;
+            if(form)form.hidden=!open;
+            else box.querySelector('#night-paused').textContent=l[4];
+            box.querySelector('#night-terms').textContent=l[0];
+            box.querySelector('#night-hours').textContent=l[1];
+            box.querySelector('#night-clock').textContent=l[form?(open?3:2):(open?6:5)]+' '+[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(v=>String(v).padStart(2,'0')).join(':');
+          }
+          tick();setInterval(tick,1000);window.addEventListener('i18n:change',tick);
+        })();
+        </script>
         <div class="pricing-grid"{% if whop_enabled %} data-whop-checkout="1"{% endif %}>
             <div class="pricing-card">
                 <span class="tier-badge tier-badge--core">CORE</span>

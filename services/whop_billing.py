@@ -9,13 +9,16 @@ import re
 import time
 from datetime import datetime, timezone
 from uuid import UUID
+from zoneinfo import ZoneInfo
 from urllib.parse import urlparse
 import httpx
 
 ACCOUNT = "biz_szAeCaaB91ZFIZ"
 API = "https://api.whop.com/api/v1"
 VERSION = "2026-12-16-2"
+NIGHT = "core-night"
 PLANS = {
+    NIGHT: ("plan_sSPWoxypSXtdD", "prod_B5VpStMEhwRQO", "core", "3.99"),
     "core-monthly": ("plan_O40lmkoxnapsa", "prod_B5VpStMEhwRQO", "core", "19.90"),
     "core-annual": ("plan_PCPuEacXZAycZ", "prod_B5VpStMEhwRQO", "core", "199.00"),
     "pro-monthly": ("plan_E7yepC6wtObTJ", "prod_KIg5JVx086wc3", "pro", "29.90"),
@@ -48,7 +51,16 @@ def checkout_enabled():
 def _binding(user_id):
     return hmac.new(os.environ["SXF_WHOP_BINDING_SECRET"].encode(), user_id.encode(), hashlib.sha256).hexdigest()
 
+def night_window(now=None):
+    local = (now or datetime.now(timezone.utc)).astimezone(ZoneInfo("Europe/Istanbul"))
+    return 3 <= local.hour < 8
+
+def night_enabled():
+    return checkout_enabled() and os.environ.get("SXF_WHOP_NIGHT_ENABLED") == "1"
+
 def create_checkout(user_id, selection):
+    if selection == NIGHT and not (night_enabled() and night_window()):
+        raise ValueError("night sales closed")
     if not checkout_enabled() or selection not in PLANS:
         raise ValueError("checkout unavailable")
     user_id = str(UUID(user_id))
