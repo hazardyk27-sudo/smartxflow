@@ -3,6 +3,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import time
@@ -75,23 +76,32 @@ def _date(value):
         raise ValueError("timezone required")
     return result.astimezone(timezone.utc)
 
+def _reject_webhook(reason):
+    # Fixed reason codes only: never log payloads, signatures, credentials or identifiers.
+    logging.getLogger(__name__).warning("Whop webhook rejected: %s", reason)
+    raise ValueError(reason)
+
 def verify_event(raw, headers, now=None):
     """Standard Webhooks verification; strict body, timestamp and account pin."""
     key = _webhook_key()
     event_id = headers.get("webhook-id", "")
     stamp = headers.get("webhook-timestamp", "")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", event_id) or not stamp.isdigit():
-        raise ValueError("invalid webhook headers")
+        _reject_webhook("invalid webhook headers")
     if abs((time.time() if now is None else now) - int(stamp)) > 300:
-        raise ValueError("stale webhook")
+        _reject_webhook("stale webhook")
     expected = base64.b64encode(hmac.new(key, event_id.encode()+b"."+stamp.encode()+b"."+raw, hashlib.sha256).digest()).decode()
     if not any(hmac.compare_digest(x, "v1,"+expected) for x in headers.get("webhook-signature", "").split()):
-        raise ValueError("invalid signature")
+        _reject_webhook("invalid signature")
     event = json.loads(raw)
     if not isinstance(event, dict):
-        raise ValueError("invalid webhook body")
-    if event.get("id") != event_id or event.get("account_id") != ACCOUNT or event.get("api_version_date") != VERSION:
-        raise ValueError("unexpected webhook envelope")
+        _reject_webhook("invalid webhook body")
+    if event.get("id") != event_id:
+        _reject_webhook("event id mismatch")
+    if event.get("account_id") != ACCOUNT:
+        _reject_webhook("account id mismatch")
+    if event.get("api_version_date") != VERSION:
+        _reject_webhook("api version mismatch")
     return event
 
 def membership_record(event):
@@ -99,19 +109,19 @@ def membership_record(event):
         return None
     data = event["data"]
     if not isinstance(data, dict):
-        raise ValueError("invalid membership")
+        _reject_webhook("invalid membership")
     if data.get("account", {}).get("id") != ACCOUNT:
-        raise ValueError("unexpected account")
+        _reject_webhook("unexpected account")
     metadata = data.get("metadata") or {}
     if not metadata.get("customer_id") or not metadata.get("sxf_binding"):
         return None
     user_id = str(UUID(metadata["customer_id"]))
     if not hmac.compare_digest(str(metadata["sxf_binding"]), _binding(user_id)):
-        raise ValueError("invalid checkout binding")
+        _reject_webhook("invalid checkout binding")
     membership = data["id"]
     buyer = data.get("user_id")
     if not re.fullmatch(r"mem_[A-Za-z0-9_-]+", membership) or not isinstance(buyer, str) or not re.fullmatch(r"user_[A-Za-z0-9_-]+", buyer):
-        raise ValueError("invalid membership identity")
+        _reject_webhook("invalid membership identity")
     variant = VARIANTS.get(data.get("variant_id"))
     valid = bool(variant and data.get("product_id") == variant[1])
     end = _date(data["current_period_end"]) if data.get("current_period_end") else None
