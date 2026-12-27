@@ -1005,6 +1005,14 @@
     "smartxflow_fiyat_oran_takip_paketi_bahis_analiz_": "SmartXFlow fiyat, oran takip paketi, bahis analiz üyelik, para akışı takip, canlı oran takip planı"
   },
   "pricing": {
+    "whop": {
+      "monthly": "Her 30 günde otomatik yenilenir",
+      "yearly": "/ yıl, her 365 günde yenilenir",
+      "subscribe": "Abone ol",
+      "annual": "Yıllık abone ol",
+      "notice": "Ödemeler Whop üzerinden alınır. Üyelik ödeme doğrulandıktan sonra açılır; abonelik otomatik yenilenir. Vergiler ve varsa yerel para birimi tutarı ödeme ekranında gösterilir.",
+      "manage": "Whop üzerinden aboneliğinizi yönetin."
+    },
     "billing_monthly": "Aylık faturalandırma",
     "buy": "Satın Al",
     "core": {

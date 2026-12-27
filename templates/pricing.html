@@ -1022,6 +1022,7 @@
             .footer { padding: 30px 16px; }
             .footer-contact { flex-wrap: wrap; }
         }
+        .whop-plan-form{display:grid;gap:10px}.whop-plan-form button{width:100%;cursor:pointer;font:inherit;text-align:center;border-radius:6px;}
     </style>
 </head>
 <body>
@@ -1085,15 +1086,21 @@
 
 
 
-        <div class="pricing-grid">
+        <div class="pricing-grid"{% if whop_enabled %} data-whop-checkout="1"{% endif %}>
             <div class="pricing-card">
                 <span class="tier-badge tier-badge--core">CORE</span>
                 <h3 data-i18n="pricing.core.title">Core – Aylık</h3>
                 <div class="card-desc" data-i18n="pricing.core.desc">Temel yazılım erişimi</div>
+                {% if whop_enabled %}
+                <div class="price">€19.90<span data-i18n="pricing.per_month">/ay</span></div>
+                <div class="period" data-i18n="pricing.whop.monthly">Her 30 günde otomatik yenilenir</div>
+                <div class="period" style="margin-top:12px">€199 <span data-i18n="pricing.whop.yearly">/ yıl, her 365 günde yenilenir</span></div>
+                {% else %}
                 <div class="price-old">₺999,90</div>
                 <div class="price">₺599,90<span data-i18n="pricing.per_month">/ay</span></div>
                 <div class="period" data-i18n="pricing.billing_monthly">Aylık faturalandırma</div>
                 <div class="advantage-note" style="margin-top:8px;margin-bottom:0;" data-i18n="pricing.discount_note">🏷️ Özel indirimli fiyat</div>
+                {% endif %}
                 <ul class="features">
                     <li data-i18n="pricing.feat.money">7/24 para akışı (Moneyway)</li>
                     <li data-i18n="pricing.feat.odds">7/24 Oran takibi</li>
@@ -1101,7 +1108,17 @@
                     <li data-i18n="pricing.feat.mobile_desktop">Mobil + masaüstü kullanım</li>
                     <li data-i18n="pricing.feat.dev_1">1 Cihaz Kullanımı</li>
                 </ul>
+                {% if whop_enabled %}
+                <div class="cta">
+                    <form method="post" action="/billing/whop/checkout" class="whop-plan-form">
+                        <input type="hidden" name="csrf" value="{{ whop_csrf }}">
+                        <button class="btn-buy btn-buy-outline" type="submit" name="selection" value="core-monthly" data-price="19.90" data-currency="€"><span data-i18n="pricing.whop.subscribe">Abone ol</span> · €19.90</button>
+                        <button class="btn-buy btn-buy-outline" type="submit" name="selection" value="core-annual"><span data-i18n="pricing.whop.annual">Yıllık abone ol</span> · €199</button>
+                    </form>
+                </div>
+                {% else %}
                 <div class="cta"><a href="#" class="btn-buy btn-buy-outline" data-plan-id="core-aylik" data-plan-name="CORE – Aylık" data-price="599,90" onclick="openPaymentModal(this);return false;" data-i18n="pricing.buy">Satın Al</a></div>
+                {% endif %}
             </div>
 
             <div class="pricing-card featured">
@@ -1109,10 +1126,16 @@
                 <span class="tier-badge tier-badge--pro">PRO</span>
                 <h3 data-i18n="pricing.pro.title">Pro – Aylık</h3>
                 <div class="card-desc" data-i18n="pricing.pro.desc">Canlı maç verisine tam erişim</div>
+                {% if whop_enabled %}
+                <div class="price">€29.90<span data-i18n="pricing.per_month">/ay</span></div>
+                <div class="period" data-i18n="pricing.whop.monthly">Her 30 günde otomatik yenilenir</div>
+                <div class="period" style="margin-top:12px">€299 <span data-i18n="pricing.whop.yearly">/ yıl, her 365 günde yenilenir</span></div>
+                {% else %}
                 <div class="price-old">₺1.499,90</div>
                 <div class="price">₺799,90<span data-i18n="pricing.per_month">/ay</span></div>
                 <div class="period" data-i18n="pricing.billing_monthly">Aylık faturalandırma</div>
                 <div class="advantage-note" style="margin-top:8px;margin-bottom:0;" data-i18n="pricing.discount_note">🏷️ Özel indirimli fiyat</div>
+                {% endif %}
                 <ul class="features">
                     <li data-i18n="pricing.feat.money">7/24 para akışı (Moneyway)</li>
                     <li data-i18n="pricing.feat.odds">7/24 Oran takibi</li>
@@ -1123,11 +1146,24 @@
                     <li style="color:#2BFF88;font-weight:600;" data-i18n="pricing.feat.minute_data">Dakika Dakika veri takibi</li>
                     <li style="color:#2BFF88;font-weight:600;" data-i18n="pricing.feat.notable">Dikkat çeken maçlar</li>
                 </ul>
+                {% if whop_enabled %}
+                <div class="cta">
+                    <form method="post" action="/billing/whop/checkout" class="whop-plan-form">
+                        <input type="hidden" name="csrf" value="{{ whop_csrf }}">
+                        <button class="btn-buy btn-buy-primary" type="submit" name="selection" value="pro-monthly" data-price="29.90" data-currency="€"><span data-i18n="pricing.whop.subscribe">Abone ol</span> · €29.90</button>
+                        <button class="btn-buy btn-buy-outline" type="submit" name="selection" value="pro-annual"><span data-i18n="pricing.whop.annual">Yıllık abone ol</span> · €299</button>
+                    </form>
+                </div>
+                {% else %}
                 <div class="cta"><a href="#" class="btn-buy btn-buy-primary" data-plan-id="core-live-aylik" data-plan-name="PRO – Aylık" data-price="799,90" onclick="openPaymentModal(this);return false;" data-i18n="pricing.buy">Satın Al</a></div>
+                {% endif %}
             </div>
         </div>
     </section>
 
+    {% if whop_enabled %}
+    <section class="pricing-section" style="padding-top:0"><p data-i18n="pricing.whop.notice">Ödemeler Whop üzerinden alınır. Üyelik ödeme doğrulandıktan sonra açılır; abonelik otomatik yenilenir. Vergiler ve varsa yerel para birimi tutarı ödeme ekranında gösterilir.</p><p><a href="https://whop.com/" data-i18n="pricing.whop.manage">Whop üzerinden aboneliğinizi yönetin.</a></p></section>
+    {% else %}
     <section class="faq-section">
         <h2 class="faq-title" data-i18n="pricing.faq.title">Sıkça Sorulan Sorular</h2>
         <div class="faq-item">
@@ -1242,6 +1278,7 @@
         ]
     }
     </script>
+    {% endif %}
 
     <footer class="footer">
         <div class="footer-content">

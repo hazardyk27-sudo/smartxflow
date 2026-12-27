@@ -761,7 +761,7 @@ function analysis(){
  });
 }
 function pricing(){
- const grid=$('.pricing-grid');if(!grid)return;
+ const grid=$('.pricing-grid');if(!grid||grid.dataset.whopCheckout==='1')return;
  const note=el('section','v15-payment-note');
  const head=el('div','v15-payment-title');head.append(el('h3','', 'pay'));
  const detail=el('div','v15-payment-copy');detail.append(el('p','', 'payNote'));
@@ -899,8 +899,8 @@ async function archive(s){
 async function plans(s){
  const g=el('div','v17-plans');s.append(g);
  const data=[['CORE','core',['money','odds','alarms']],['PRO','pro',['coreAll','signals','live']]];
- let prices=[];try{const r=await fetch('/pricing');if(!r.ok)throw Error();const doc=new DOMParser().parseFromString(await r.text(),'text/html');prices=$$('.btn-buy[data-price]',doc).map(e=>e.dataset.price)}catch{}
- data.forEach(([name,k,items],i)=>{const c=el('article','v17-plan '+name.toLowerCase());c.append(el('h3','',name));if(prices[i]&&/^\d+[,.]\d{2}$/.test(prices[i])){const v=el('div','v17-plan-price');v.append(el('strong','','₺'+prices[i]),loc('span','month'));c.append(v)}c.append(loc('p',k));const ul=el('ul');items.forEach(k=>ul.append(loc('li',k)));c.append(ul,link('planLink','/pricing'));g.append(c)});s.append(link('more','/pricing'))
+ let prices=[];try{const r=await fetch('/pricing');if(!r.ok)throw Error();const doc=new DOMParser().parseFromString(await r.text(),'text/html');prices=$$('.btn-buy[data-price]',doc).map(e=>({price:e.dataset.price,currency:e.dataset.currency||'₺'}))}catch{}
+ data.forEach(([name,k,items],i)=>{const c=el('article','v17-plan '+name.toLowerCase());c.append(el('h3','',name));if(prices[i]&&/^\d+[,.]\d{2}$/.test(prices[i].price)){const v=el('div','v17-plan-price');v.append(el('strong','',prices[i].currency+prices[i].price),loc('span','month'));c.append(v)}c.append(loc('p',k));const ul=el('ul');items.forEach(k=>ul.append(loc('li',k)));c.append(ul,link('planLink','/pricing'));g.append(c)});s.append(link('more','/pricing'))
 }
 function faq(){const s=section('faq');for(const [q,a] of [['q1','a1'],['q2','demoNote'],['q3','a3'],['q4','a4']]){const d=el('details','v17-faq');d.append(loc('summary',q),loc('p',a));s.append(d)}return s}
 let observer;

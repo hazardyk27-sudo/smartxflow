@@ -1005,6 +1005,14 @@
     "smartxflow_fiyat_oran_takip_paketi_bahis_analiz_": "SmartXFlow prijzen, odds-trackingpakket, wedanalyse-lidmaatschap, geldstroom-tracking, live odds-trackingplan"
   },
   "pricing": {
+    "whop": {
+      "monthly": "Automatische verlenging elke 30 dagen",
+      "yearly": "/ jaar, verlenging elke 365 dagen",
+      "subscribe": "Abonneren",
+      "annual": "Jaarabonnement",
+      "notice": "Betalingen verlopen via Whop. Toegang volgt na betalingsverificatie; abonnementen worden automatisch verlengd. Belastingen en bedragen in lokale valuta worden bij het afrekenen getoond.",
+      "manage": "Beheer je abonnement via Whop."
+    },
     "billing_monthly": "Maandelijkse facturatie",
     "buy": "Kopen",
     "core": {

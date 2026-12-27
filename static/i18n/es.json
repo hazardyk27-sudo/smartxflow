@@ -1005,6 +1005,14 @@
     "smartxflow_fiyat_oran_takip_paketi_bahis_analiz_": "Precios SmartXFlow, paquete de seguimiento de cuotas, membresía de análisis de apuestas, seguimiento de flujos de dinero, plan de seguimiento de cuotas en vivo"
   },
   "pricing": {
+    "whop": {
+      "monthly": "Renovación automática cada 30 días",
+      "yearly": "/ año, renovación cada 365 días",
+      "subscribe": "Suscribirse",
+      "annual": "Suscripción anual",
+      "notice": "Los pagos se procesan mediante Whop. El acceso comienza tras verificar el pago; la suscripción se renueva automáticamente. Los impuestos e importes en moneda local se muestran en el pago.",
+      "manage": "Gestiona tu suscripción en Whop."
+    },
     "billing_monthly": "Facturación mensual",
     "buy": "Comprar",
     "core": {

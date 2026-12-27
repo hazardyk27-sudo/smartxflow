@@ -1005,6 +1005,14 @@
     "smartxflow_fiyat_oran_takip_paketi_bahis_analiz_": "Tarifs SmartXFlow, forfait de suivi des cotes, abonnement d'analyse de paris, suivi des flux d'argent, plan de suivi des cotes en direct"
   },
   "pricing": {
+    "whop": {
+      "monthly": "Renouvellement automatique tous les 30 jours",
+      "yearly": "/ an, renouvellement tous les 365 jours",
+      "subscribe": "S'abonner",
+      "annual": "S'abonner à l'année",
+      "notice": "Paiement via Whop. L'accès commence après validation du paiement ; le renouvellement est automatique. Les taxes et montants en monnaie locale sont affichés au paiement.",
+      "manage": "Gérez votre abonnement sur Whop."
+    },
     "billing_monthly": "Facturation mensuelle",
     "buy": "Acheter",
     "core": {

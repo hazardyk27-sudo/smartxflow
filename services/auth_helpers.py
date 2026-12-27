@@ -220,10 +220,11 @@ def get_or_create_profile(user_id: str, email: str) -> Optional[Dict[str, Any]]:
     admin = _get_admin_client()
     if admin is None:
         return None
+    from services.whop_billing import effective_profile
     try:
         resp = admin.table('users').select('*').eq('id', user_id).limit(1).execute()
         if resp.data:
-            return resp.data[0]
+            return effective_profile(admin, resp.data[0], user_id)
         ins = admin.table('users').upsert({
             'id': user_id,
             'email': (email or '').strip().lower(),
@@ -231,9 +232,9 @@ def get_or_create_profile(user_id: str, email: str) -> Optional[Dict[str, Any]]:
             'subscription_status': 'inactive',
         }, on_conflict='id').execute()
         if ins.data:
-            return ins.data[0]
+            return effective_profile(admin, ins.data[0], user_id)
         resp2 = admin.table('users').select('*').eq('id', user_id).limit(1).execute()
-        return resp2.data[0] if resp2.data else None
+        return effective_profile(admin, resp2.data[0], user_id) if resp2.data else None
     except Exception as e:
         print(f'[Auth] get_or_create_profile error: {e}')
         return None

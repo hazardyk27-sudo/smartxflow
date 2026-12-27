@@ -1005,6 +1005,14 @@
     "smartxflow_fiyat_oran_takip_paketi_bahis_analiz_": "SmartXFlow Preise, Quotenverfolgungspaket, Wettanalyse-Mitgliedschaft, Geldfluss-Tracking, Live-Quotenverfolgungsplan"
   },
   "pricing": {
+    "whop": {
+      "monthly": "Automatische Verlängerung alle 30 Tage",
+      "yearly": "/ Jahr, Verlängerung alle 365 Tage",
+      "subscribe": "Abonnieren",
+      "annual": "Jährlich abonnieren",
+      "notice": "Zahlungen erfolgen über Whop. Der Zugang beginnt nach Zahlungsbestätigung; das Abonnement verlängert sich automatisch. Steuern und Beträge in lokaler Währung werden beim Bezahlen angezeigt.",
+      "manage": "Verwalte dein Abonnement auf Whop."
+    },
     "billing_monthly": "Monatliche Abrechnung",
     "buy": "Jetzt kaufen",
     "core": {

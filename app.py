@@ -276,7 +276,7 @@ from services.polymarket_client import (
     get_wallet_profile as poly_get_wallet_profile,
     TRACKED_WALLET_API_CONTRACT_VERSION as POLY_TRACKED_CONTRACT_VERSION,
 )
-from services import auth_helpers
+from services import auth_helpers, whop_billing
 import hashlib
 import re
 
@@ -1140,7 +1140,55 @@ def api_poly_tracked_profile(wallet):
 @app.route('/pricing')
 def pricing_page():
     """Pricing page - Paket ve fiyatlar"""
-    return render_template('pricing.html')
+    enabled = whop_billing.checkout_enabled() and whop_billing.database_ready(auth_helpers._get_admin_client())
+    if enabled:
+        import secrets
+        session.setdefault('whop_checkout_csrf', secrets.token_urlsafe(32))
+    return render_template('pricing.html', whop_enabled=enabled, whop_csrf=session.get('whop_checkout_csrf', ''))
+
+@app.route('/billing/whop/checkout', methods=['POST'])
+def whop_checkout():
+    import hmac
+    if not whop_billing.checkout_enabled() or not whop_billing.database_ready(auth_helpers._get_admin_client()):
+        return 'Checkout unavailable', 503
+    token = session.get('whop_checkout_csrf', '')
+    if not token or not hmac.compare_digest(token, request.form.get('csrf', '')):
+        return 'Invalid request', 403
+    user, profile = resolve_account_session()
+    if not user:
+        return redirect('/login?next=/pricing')
+    if not user.get('email_confirmed'):
+        return redirect('/verify-email')
+    if auth_helpers.is_membership_active(profile):
+        return redirect('/account')
+    selection = request.form.get('selection', '')
+    if selection not in whop_billing.PLANS:
+        return 'Invalid plan', 400
+    try:
+        return redirect(whop_billing.create_checkout(user['id'], selection), code=303)
+    except Exception:
+        app.logger.warning('Whop checkout unavailable')
+        return 'Checkout unavailable. Please try again later.', 502
+
+@app.route('/webhooks/whop', methods=['POST'])
+def whop_webhook():
+    if not whop_billing.configured():
+        return '', 503
+    if request.content_length is None or request.content_length > 262144:
+        return '', 413
+    try:
+        event = whop_billing.verify_event(request.get_data(), request.headers)
+        record = whop_billing.membership_record(event)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return '', 400
+    if record:
+        try:
+            whop_billing.store_event(auth_helpers._get_admin_client(), record)
+            _validated_sessions.clear()
+        except Exception:
+            app.logger.warning('Whop membership persistence unavailable')
+            return '', 503
+    return '', 204
 
 @app.route('/analysis')
 def analysis_page():

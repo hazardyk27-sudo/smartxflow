@@ -1005,6 +1005,14 @@
     "smartxflow_fiyat_oran_takip_paketi_bahis_analiz_": "Prezzi SmartXFlow, pacchetto di tracciamento quote, abbonamento di analisi scommesse, tracciamento flussi di denaro, piano di tracciamento quote live"
   },
   "pricing": {
+    "whop": {
+      "monthly": "Rinnovo automatico ogni 30 giorni",
+      "yearly": "/ anno, rinnovo ogni 365 giorni",
+      "subscribe": "Abbonati",
+      "annual": "Abbonati annualmente",
+      "notice": "Pagamenti tramite Whop. L'accesso inizia dopo la verifica del pagamento; gli abbonamenti si rinnovano automaticamente. Imposte e importi in valuta locale sono mostrati al pagamento.",
+      "manage": "Gestisci il tuo abbonamento su Whop."
+    },
     "billing_monthly": "Fatturazione mensile",
     "buy": "Acquista",
     "core": {

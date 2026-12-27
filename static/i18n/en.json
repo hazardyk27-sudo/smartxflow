@@ -1005,6 +1005,14 @@
     "smartxflow_fiyat_oran_takip_paketi_bahis_analiz_": "SmartXFlow pricing, odds tracking package, betting analysis membership, money flow tracking, live odds tracking plan"
   },
   "pricing": {
+    "whop": {
+      "monthly": "Renews automatically every 30 days",
+      "yearly": "/ year, renews every 365 days",
+      "subscribe": "Subscribe",
+      "annual": "Subscribe annually",
+      "notice": "Payments are processed by Whop. Access starts after payment verification; subscriptions renew automatically. Applicable taxes and local currency totals are shown at checkout.",
+      "manage": "Manage your subscription on Whop."
+    },
     "billing_monthly": "Billed monthly",
     "buy": "Buy Now",
     "core": {
