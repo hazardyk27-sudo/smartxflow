@@ -10,8 +10,8 @@ from jinja2 import Environment, FileSystemLoader
 from services import whop_billing as w
 
 USER = "46b7bfbc-b63c-4991-a8f1-e398a0001921"
-KEY = b"test-key-only-32-bytes-1234567890"
-ENV = {"SXF_WHOP_API_KEY":"test-only","SXF_WHOP_WEBHOOK_SECRET":"whsec_"+base64.b64encode(KEY).decode(),
+KEY = ("ws_"+"0123456789abcdef"*4).encode()
+ENV = {"SXF_WHOP_API_KEY":"test-only","SXF_WHOP_WEBHOOK_SECRET":KEY.decode(),
        "SXF_WHOP_BINDING_SECRET":"test-only-binding-key-32-bytes-long","SXF_WHOP_CHECKOUT_ENABLED":"1"}
 
 class BillingTests(unittest.TestCase):

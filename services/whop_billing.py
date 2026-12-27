@@ -22,13 +22,24 @@ PLANS = {
 }
 VARIANTS = {v[0]: v for v in PLANS.values()}
 
-def configured():
+def _webhook_key():
     secret = os.environ.get("SXF_WHOP_WEBHOOK_SECRET", "")
+    # Current Whop signing secrets are literal UTF-8 ws_ strings.
+    if re.fullmatch(r"ws_[0-9a-fA-F]{64}", secret):
+        return secret.encode("utf-8")
+    # Explicit compatibility with standard-webhooks encoded legacy keys.
+    if secret.startswith("whsec_"):
+        key = base64.b64decode(secret[6:], validate=True)
+        if len(key) >= 16:
+            return key
+    raise ValueError("invalid webhook signing key")
+
+def configured():
     try:
-        key = base64.b64decode(secret[6:], validate=True) if secret.startswith("whsec_") else b""
+        _webhook_key()
     except ValueError:
         return False
-    return bool(os.environ.get("SXF_WHOP_API_KEY") and len(key) >= 16 and len(os.environ.get("SXF_WHOP_BINDING_SECRET", "")) >= 32)
+    return bool(os.environ.get("SXF_WHOP_API_KEY") and len(os.environ.get("SXF_WHOP_BINDING_SECRET", "")) >= 32)
 
 def checkout_enabled():
     return os.environ.get("SXF_WHOP_CHECKOUT_ENABLED") == "1" and configured()
@@ -66,18 +77,13 @@ def _date(value):
 
 def verify_event(raw, headers, now=None):
     """Standard Webhooks verification; strict body, timestamp and account pin."""
-    secret = os.environ.get("SXF_WHOP_WEBHOOK_SECRET", "")
-    if not secret.startswith("whsec_"):
-        raise ValueError("webhook not configured")
+    key = _webhook_key()
     event_id = headers.get("webhook-id", "")
     stamp = headers.get("webhook-timestamp", "")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", event_id) or not stamp.isdigit():
         raise ValueError("invalid webhook headers")
     if abs((time.time() if now is None else now) - int(stamp)) > 300:
         raise ValueError("stale webhook")
-    key = base64.b64decode(secret[6:], validate=True)
-    if len(key) < 16:
-        raise ValueError("invalid signing key")
     expected = base64.b64encode(hmac.new(key, event_id.encode()+b"."+stamp.encode()+b"."+raw, hashlib.sha256).digest()).decode()
     if not any(hmac.compare_digest(x, "v1,"+expected) for x in headers.get("webhook-signature", "").split()):
         raise ValueError("invalid signature")
