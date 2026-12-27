@@ -1,3 +1,31 @@
+-- Provision the existing email-auth profile contract only if it is absent.
+-- Existing installations keep their profile rows, grants and policies unchanged.
+-- The backend creates profiles lazily from authenticated Supabase identities.
+DO $profile$
+BEGIN
+    IF to_regclass('public.users') IS NULL THEN
+        CREATE TABLE public.users (
+            id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+            email TEXT UNIQUE NOT NULL,
+            display_name TEXT,
+            fcm_token TEXT,
+            plan TEXT NOT NULL DEFAULT 'core',
+            subscription_status TEXT NOT NULL DEFAULT 'inactive',
+            subscription_started_at TIMESTAMPTZ,
+            subscription_expires_at TIMESTAMPTZ,
+            migrated_from_license TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            deleted_at TIMESTAMPTZ,
+            hard_delete_after TIMESTAMPTZ
+        );
+        ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+        REVOKE ALL ON public.users FROM anon, authenticated, PUBLIC;
+        GRANT SELECT, INSERT, UPDATE, DELETE ON public.users TO service_role;
+    END IF;
+END
+$profile$;
+
 -- Additive Whop entitlement store. No modification of existing subscriptions.
 CREATE TABLE IF NOT EXISTS public.sxf_whop_memberships (
     membership_id TEXT PRIMARY KEY,

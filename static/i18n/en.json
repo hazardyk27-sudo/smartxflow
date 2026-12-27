@@ -380,6 +380,7 @@
       "no_analysis_for_analyst": "No analysis for this analyst yet",
       "no_analysis_yet": "No analysis available yet",
       "no_approved_yet": "No approved signals yet",
+      "chart_history_unavailable": "Chart data is currently unavailable. Please try again.",
       "no_chart_data": "No chart data for this match",
       "no_content": "No content yet",
       "no_market_data_short": "No data found for this market",

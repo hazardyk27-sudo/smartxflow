@@ -380,6 +380,7 @@
       "no_analysis_for_analyst": "Noch keine Analyse für diesen Analysten",
       "no_analysis_yet": "Noch keine Analyse verfügbar",
       "no_approved_yet": "Noch keine genehmigten Signale",
+      "chart_history_unavailable": "Diagrammdaten sind derzeit nicht verfügbar. Bitte erneut versuchen.",
       "no_chart_data": "Keine Chart-Daten für dieses Spiel",
       "no_content": "Noch keine Inhalte",
       "no_market_data_short": "Keine Daten für diesen Markt",

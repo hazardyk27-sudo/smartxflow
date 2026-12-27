@@ -380,6 +380,7 @@
       "no_analysis_for_analyst": "Bu analizci için henüz analiz yok",
       "no_analysis_yet": "Henüz analiz mevcut değil",
       "no_approved_yet": "Henüz onaylı sinyal yok",
+      "chart_history_unavailable": "Grafik verisi şu anda alınamadı. Tekrar deneyin.",
       "no_chart_data": "Bu maç için grafik verisi bulunamadı",
       "no_content": "Henüz içerik yok",
       "no_market_data_short": "Bu market için veri bulunamadı",
