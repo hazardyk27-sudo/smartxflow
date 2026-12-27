@@ -70,8 +70,11 @@ class BillingTests(unittest.TestCase):
             s=t.render(whop_enabled=enabled,whop_csrf="test")
             self.assertEqual('data-whop-checkout="1"' in s,enabled)
             self.assertEqual(s.count('action="/billing/whop/checkout"'),2 if enabled else 0)
-            self.assertEqual('₺599,90' in s,not enabled)
-            self.assertEqual('€19.90' in s,enabled)
+            for price in ("€19.90", "€199", "€29.90", "€299"):
+                self.assertIn(price, s)
+            for old in ("₺599,90", "₺799,90", "openPaymentModal(this)", "pricing.faq.a2"):
+                self.assertNotIn(old, s)
+            self.assertEqual(s.count('data-i18n="app.lic.contact"'), 0 if enabled else 2)
             for selection in w.PLANS:
                 self.assertEqual(('value="'+selection+'"') in s,enabled)
 
