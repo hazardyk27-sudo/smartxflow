@@ -1022,6 +1022,7 @@
             .footer { padding: 30px 16px; }
             .footer-contact { flex-wrap: wrap; }
         }
+        .pricing-grid ~ .v15-payment-note{display:none!important}
         .whop-plan-form{display:grid;gap:10px}.whop-plan-form button{width:100%;cursor:pointer;font:inherit;text-align:center;border-radius:6px;}
     </style>
 </head>
@@ -1110,7 +1111,7 @@
                     </form>
                 </div>
                 {% else %}
-                <div class="cta"><a class="btn-buy btn-buy-outline" href="mailto:smartxflow29@gmail.com?subject=SmartXFlow%20CORE" data-i18n="app.lic.contact">Bize ulaşın</a></div>
+                <div class="cta"><a class="btn-buy btn-buy-outline" href="mailto:smartxflow29@gmail.com?subject=SmartXFlow%20CORE" data-price="19.90" data-currency="€" data-i18n="app.lic.contact">Bize ulaşın</a></div>
                 {% endif %}
             </div>
 
@@ -1141,7 +1142,7 @@
                     </form>
                 </div>
                 {% else %}
-                <div class="cta"><a class="btn-buy btn-buy-primary" href="mailto:smartxflow29@gmail.com?subject=SmartXFlow%20PRO" data-i18n="app.lic.contact">Bize ulaşın</a></div>
+                <div class="cta"><a class="btn-buy btn-buy-primary" href="mailto:smartxflow29@gmail.com?subject=SmartXFlow%20PRO" data-price="29.90" data-currency="€" data-i18n="app.lic.contact">Bize ulaşın</a></div>
                 {% endif %}
             </div>
         </div>
