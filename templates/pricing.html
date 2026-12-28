@@ -1023,16 +1023,73 @@
             .footer-contact { flex-wrap: wrap; }
         }
         .pricing-grid ~ .v15-payment-note{display:none!important}
-        .whop-plan-form{display:grid;gap:10px}.whop-plan-form button{width:100%;cursor:pointer;font:inherit;text-align:center;border-radius:6px;}
-        #night-pass{max-width:1020px;margin:0 auto 20px;background:#101713;border:1px solid #28503b;padding:24px 28px;display:flex;align-items:center;gap:22px;flex-wrap:wrap;color:#f6faf7}
-        #night-pass h2{font-size:22px;margin:0 0 7px;color:#fff}
-        #night-pass p{margin:4px 0;color:#c1cec6;font-size:14px;line-height:1.5}
-        #night-pass strong{color:#49ef99;font-size:25px;white-space:nowrap}
-        #night-pass .night-info{flex:1 1 330px}
-        #night-pass .night-time{font-variant-numeric:tabular-nums;color:#49ef99}
+        /* Keep the hover surface on the individual action, never the wrapper. */
+        #plans .pricing-card .cta, #plans .pricing-card .cta:hover {
+            background:transparent!important;border:0!important;box-shadow:none!important;
+            transform:none!important;display:block!important;width:100%;padding:20px 0 0!important;
+        }
+        #plans .pricing-card, #plans .pricing-card:hover{transform:none!important;border-radius:16px!important}
+        #plans .v6-plan-number,#plans .tier-badge{display:none}
+        #plans .pricing-card h3{margin-top:0!important}
+        #plans .pricing-card .popular-badge{border-radius:6px!important;letter-spacing:.06em;background:#153625!important;color:#77efac!important}
+        #plans .price span{margin-left:6px;letter-spacing:0}
+        #plans .whop-plan-form{display:grid;gap:10px;margin:0}
+        #plans .whop-plan-form button,#night-pass button {
+            appearance:none;cursor:pointer;width:100%;min-height:50px;box-sizing:border-box;
+            font-family:inherit;font-size:14px;font-weight:600;line-height:1.4;
+            display:flex!important;align-items:center;justify-content:center;gap:6px;
+            padding:13px 14px!important;border-radius:9px!important;
+            background:#ebf0ed!important;color:#101612!important;border:1px solid transparent!important;
+            box-shadow:none!important;transform:none!important;
+            transition:background-color .18s,border-color .18s,box-shadow .18s,color .18s;
+        }
+        #plans .whop-plan-form button:hover{background:#fff!important;box-shadow:0 3px 14px #ffffff15!important}
+        #plans .featured .whop-plan-form button:first-of-type{background:#53e997!important;color:#062314!important}
+        #plans .featured .whop-plan-form button:first-of-type:hover{background:#78f4af!important;box-shadow:0 3px 16px #39ee8e22!important}
+        #plans .whop-plan-form button:last-of-type{background:#161c19!important;border-color:#35433c!important;color:#eaf2ed!important}
+        #plans .whop-plan-form button:last-of-type:hover{background:#1b2c23!important;border-color:#5c9b79!important;color:#a1f6c4!important}
+        #plans button:focus-visible{outline:2px solid #a0f7cb!important;outline-offset:3px}
+        #plans button:active{filter:brightness(.9)}
+        #night-pass{
+            max-width:1020px;margin:0 auto 20px;box-sizing:border-box;isolation:isolate;position:relative;
+            background:radial-gradient(ellipse at 0 0,#1b3354,transparent 55%),linear-gradient(112deg,#101b30,#0d1523 65%,#111e2d);
+            border:1px solid #304460;border-radius:16px;overflow:hidden;color:#f4f8ff;
+            padding:30px 32px;display:grid;grid-template-columns:72px 1fr auto minmax(186px,auto);gap:24px;align-items:center;
+        }
+        #night-pass .lunar{position:relative;width:68px;height:68px;border:1px solid #9cc9ff38;border-radius:50%;background:#a2c9ff0b;box-shadow:0 0 38px #72aeff20}
+        #night-pass .lunar:before{content:"";position:absolute;left:23px;top:12px;width:36px;height:36px;border-radius:50%;box-shadow:-8px 7px 0 1px #c6e0ff;transform:rotate(-10deg)}
+        #night-pass .lunar:after{content:"";position:absolute;left:43px;top:21px;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:-7px 9px 0 #dceeff,5px 13px 0 -1px white,-37px -24px 0 -1px #94bdf4,28px -13px 0 -1px #94bdf4,-46px 41px 0 -1px #94bdf4,24px 44px 0 -1px white}
+        #night-pass h2{font-size:clamp(21px,2vw,26px);letter-spacing:-.035em;line-height:1.2;margin:0 0 9px;color:#f5f8ff}
+        #night-pass p{margin:0;color:#b3c2d8;font-size:13px;line-height:1.55}
+        #night-pass .night-window{margin-top:11px;color:#d6e6ff;font-size:12px}
+        #night-pass .night-cost{border-left:1px solid #b8d7ff33;padding:10px 0 10px 25px}
+        #night-pass strong{display:block;font-size:clamp(32px,3.4vw,44px);line-height:1.15;letter-spacing:-.045em;color:white}
+        #night-pass .night-time{font-variant-numeric:tabular-nums;text-align:center;font-size:12px;color:#bdd6ff}
+        #night-pass .night-time b{display:block;font:600 23px/1.3 ui-monospace,monospace;letter-spacing:.045em;color:#f1f7ff}
+        #night-pass form{margin:12px 0 0}
         #night-pass [hidden]{display:none!important}
-        #night-pass button{cursor:pointer;padding:12px 18px;border:0;color:#06150e;background:#49ef99;font-weight:700}
-        @media(max-width:600px){ #night-pass{padding:18px;gap:10px}}
+        #night-pass button{background:#c7ddff!important;min-height:44px;padding:10px 20px!important;color:#0c2037!important}
+        #night-pass button:hover{background:#e3efff!important;box-shadow:0 3px 18px #87bdff30!important}
+        #night-pass #night-paused{text-align:center;margin-top:8px}
+        @media(max-width:920px){
+            #night-pass{grid-template-columns:1fr auto;gap:18px;padding:22px}
+            #night-pass .lunar{display:none}
+            #night-pass .night-cost{border:0;padding:0}
+            #night-pass .night-action{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #b8d7ff30;padding-top:16px}
+            #night-pass .night-time{text-align:left}
+            #night-pass form{margin:0;max-width:55%}
+        }
+        @media(max-width:530px){
+            #night-pass{padding:19px;gap:14px;grid-template-columns:minmax(0,1fr) auto}
+            #night-pass .night-info{grid-column:1/-1}
+            #night-pass .night-cost{grid-column:1;grid-row:2}
+            #night-pass .night-action{display:contents}
+            #night-pass .night-time{grid-column:2;grid-row:2;text-align:right}
+            #night-pass form,#night-pass #night-paused{grid-column:1/-1;max-width:none}
+            #night-pass .night-time b{font-size:19px}
+            #plans .whop-plan-form button{font-size:13px;flex-wrap:wrap}
+        }
+        @media(prefers-reduced-motion:reduce){ #plans button{transition:none!important}}
     </style>
 </head>
 <body>
@@ -1092,17 +1149,19 @@
         <p data-i18n="pricing.header.sub">İhtiyacınıza uygun paketi seçin, hemen başlayın.</p>
     </section>
 
-    <section class="pricing-section">
+    <section class="pricing-section" id="plans">
 
 
 
         <section id="night-pass" aria-labelledby="night-title" data-now="{{ night_epoch|default(0) }}">
+            <div class="lunar" aria-hidden="true"></div>
             <div class="night-info">
                 <h2 id="night-title">CORE Night Pass</h2>
                 <p id="night-terms">€3,99 her 3 günde bir otomatik yenilenir. CORE erişimi gün boyu geçerlidir.</p>
-                <p><span id="night-hours">Yeni abonelikler</span> · 03:00–08:00 (UTC+3)</p>
+                <p class="night-window"><span id="night-hours">Yeni abonelikler</span> · 03:00–08:00 (UTC+3)</p>
             </div>
-            <div><strong>€3.99</strong><p id="night-clock" class="night-time" role="timer"></p>
+            <div class="night-cost"><strong>€3.99</strong></div>
+            <div class="night-action"><p id="night-clock" class="night-time" role="timer"><span></span><b></b></p>
             {% if whop_enabled and night_enabled %}
             <form hidden method="post" action="/billing/whop/checkout">
                 <input type="hidden" name="csrf" value="{{ whop_csrf }}">
@@ -1135,7 +1194,8 @@
             else box.querySelector('#night-paused').textContent=l[4];
             box.querySelector('#night-terms').textContent=l[0];
             box.querySelector('#night-hours').textContent=l[1];
-            box.querySelector('#night-clock').textContent=l[form?(open?3:2):(open?6:5)]+' '+[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(v=>String(v).padStart(2,'0')).join(':');
+            box.querySelector('#night-clock span').textContent=l[form?(open?3:2):(open?6:5)];
+            box.querySelector('#night-clock b').textContent=[Math.floor(left/3600),Math.floor(left/60)%60,left%60].map(v=>String(v).padStart(2,'0')).join(':');
           }
           tick();setInterval(tick,1000);window.addEventListener('i18n:change',tick);
         })();
