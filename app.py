@@ -7964,6 +7964,7 @@ def admin_login():
         if submitted_url == real_url and submitted_key == real_key and real_url and real_key:
             session.pop('sxf_capitale_archive_recent', None)
             session.pop('sxf_capitale_archive_csrf', None)
+            session.pop('night_pass_auth_at', None)
             session.pop('sxf_admin_auth_mode', None)
             session.pop('sxf_admin_login_at', None)
             session['admin_authenticated'] = True
@@ -7976,6 +7977,8 @@ def admin_login():
 def admin_logout():
     """Admin Logout"""
     session.pop('admin_authenticated', None)
+    session.pop('night_pass_auth_at', None)
+    session.pop('night_pass_csrf', None)
     session.pop('sxf_admin_auth_mode', None)
     session.pop('sxf_admin_login_at', None)
     session.pop('sxf_capitale_archive_unlocked', None)
@@ -7994,6 +7997,9 @@ app.register_blueprint(sxf_capitale_archive_blueprint)
 # daily compressed SmartXFlow shadow archive on the learning-archive branch.
 from sxf_signal_performance_admin import blueprint as sxf_signal_performance_blueprint
 app.register_blueprint(sxf_signal_performance_blueprint)
+
+from sxf_night_pass_admin import blueprint as sxf_night_pass_blueprint
+app.register_blueprint(sxf_night_pass_blueprint)
 
 # SmartXFlow Analizler V3: private, read-only Base signal feed.
 # The legacy analyst/guide APIs remain for their independent consumers,

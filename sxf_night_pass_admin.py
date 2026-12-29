@@ -1,0 +1,210 @@
+"""Read-only Night Pass membership reporting, with dedicated admin reauthentication."""
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
+from collections import defaultdict
+from zoneinfo import ZoneInfo
+import hmac
+import os
+import secrets
+import time
+import threading
+import httpx
+from flask import Blueprint, jsonify, render_template, request, session, redirect
+from services import whop_billing
+from sxf_admin_password_auth import verify_admin_password, password_login_enabled
+
+blueprint = Blueprint("sxf_night_pass_admin", __name__)
+TZ = ZoneInfo("Europe/Istanbul")
+PLAN = whop_billing.PLANS[whop_billing.NIGHT][0]
+ACCOUNT = whop_billing.ACCOUNT
+_guard = threading.Lock()
+_attempts = []
+_cache_lock = threading.Lock()
+_cache = None
+
+def _now():
+    return datetime.now(timezone.utc)
+
+def _date(v):
+    try:
+        d = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        return d.astimezone(TZ) if d.tzinfo else None
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+def _money(v):
+    try:
+        if isinstance(v, dict):
+            if str(v.get("currency", "")).lower() != "eur":
+                return None
+            v = v.get("amount")
+        d = Decimal(str(v))
+        return d if d.is_finite() and d >= 0 else None
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+
+def _num(x):
+    return float(round(x, 2))
+
+def _get(client, path, params=None):
+    r = client.get(whop_billing.API + path, params=params)
+    r.raise_for_status()
+    return r.json()
+
+def _all(client, endpoint):
+    result, seen, cursor = [], set(), None
+    for _ in range(30):
+        params = {"account_id": ACCOUNT, "variant_id": PLAN, "first": 100}
+        if cursor: params["after"] = cursor
+        doc = _get(client, endpoint, params)
+        if not isinstance(doc.get("data"), list) or not isinstance(doc.get("page_info"), dict):
+            raise ValueError("invalid pagination")
+        for row in doc["data"]:
+            if row.get("variant_id") != PLAN:
+                raise ValueError("unexpected variant")
+            if not row.get("id") or row["id"] in seen:
+                raise ValueError("duplicate record")
+            seen.add(row["id"]); result.append(row)
+        if not doc["page_info"].get("has_next_page"):
+            return result
+        nxt = doc["page_info"].get("end_cursor")
+        if not nxt or nxt == cursor: raise ValueError("incomplete pagination")
+        cursor = nxt
+    raise ValueError("pagination limit reached")
+
+def fetch_snapshot():
+    key = os.environ.get("SXF_WHOP_API_KEY")
+    if not key: raise RuntimeError("Whop not configured")
+    with httpx.Client(headers={"Authorization":"Bearer "+key,"Api-Version-Date":whop_billing.VERSION},
+                      timeout=10, follow_redirects=False) as client:
+        v = _get(client, "/variants/"+PLAN)
+        members = _all(client, "/memberships")
+        payments = _all(client, "/payments")
+        return build_report(v, members, payments)
+
+def build_report(variant, memberships, payments, now=None):
+    now = (now or _now()).astimezone(TZ)
+    today = now.date()
+    by_member = defaultdict(list)
+    daily = defaultdict(Decimal)
+    net_daily = defaultdict(Decimal)
+    net_unknown = 0
+    excluded = 0
+    failed = 0
+    for p in payments:
+        if p.get("membership_id"): by_member[p["membership_id"]].append(p)
+        if p.get("status") != "paid":
+            failed += int(p.get("substatus") in ("failed","blocked","past_due","uncollectible"))
+            continue
+        paid = _date(p.get("paid_at"))
+        gross, refund = _money(p.get("total")), _money(p.get("refunded_amount"))
+        if not paid or str(p.get("currency","")).lower() != "eur" or gross is None or refund is None:
+            excluded += 1; continue
+        if p.get("substatus") in ("dispute_lost","resolution_lost","dispute_needs_response","dispute_under_review","resolution_under_review"):
+            excluded += 1; continue
+        daily[paid.date()] += max(Decimal(0), gross-refund)
+        net = _money(p.get("amount_after_fees"))
+        # Whop fee amount is used only for non-refunded payments; no guessed fees.
+        if net is None or refund > 0:
+            net_unknown += 1
+        else:
+            net_daily[paid.date()] += net
+    recurring = variant.get("billing_type") == "renewal"
+    interval = variant.get("billing_period")
+    price = _money(variant.get("renewal_price")) if str(variant.get("currency","")).lower()=="eur" else None
+    forecast = defaultdict(Decimal)
+    rows = []
+    unresolved = 0
+    for m in memberships:
+        related = sorted(by_member.get(m["id"],[]), key=lambda p:p.get("paid_at") or p.get("created_at") or "", reverse=True)
+        user = m.get("user") if isinstance(m.get("user"),dict) else {}
+        name = user.get("name") or user.get("username") or next((p.get("user",{}).get("name") for p in related if isinstance(p.get("user"),dict) and p["user"].get("name")),None)
+        email = user.get("email") or next((p.get("customer_email") for p in related if p.get("customer_email")),None)
+        status = m.get("status") or "unknown"
+        cancel = m.get("cancel_at_period_end")
+        stop_at = _date(m.get("cancels_at"))
+        end = _date(m.get("current_period_end"))
+        access_active = status in ("active","trialing") and bool(end and end > now)
+        if status in ("canceled","cancelled","expired","completed"):
+            renewal = "ended"
+        elif cancel is True: renewal = "canceling"
+        elif stop_at and stop_at <= now: renewal = "canceling"
+        elif m.get("payment_collection_paused") is True: renewal = "paused"
+        elif status == "past_due": renewal = "past_due"
+        elif (recurring and access_active and cancel is False and m.get("collection_method")=="charge_automatically"):
+            renewal = "active"
+        else: renewal = "unknown"; unresolved += 1
+        paid = [p for p in related if p.get("status")=="paid" and p.get("paid_at")]
+        renewals = sum(p.get("billing_reason")=="subscription_cycle" for p in paid)
+        unknown_reasons = sum(p.get("billing_reason") in ("subscription","subscription_update",None) for p in paid)
+        member_price = _money(m.get("renewal_price")) if m.get("renewal_price") is not None else price
+        member_interval = m.get("billing_period_days") or interval
+        if renewal=="active" and end and member_price is not None and isinstance(member_interval,int) and member_interval>0:
+            t=end
+            while t.date()<today+timedelta(days=30) and (not stop_at or t<stop_at):
+                if t>=now: forecast[t.date()]+=member_price
+                t+=timedelta(days=member_interval)
+        rows.append(dict(id=m["id"],name=name,email=email,status=status,renewal=renewal,access_active=access_active,
+                         renewals=renewals,unknown_reasons=unknown_reasons,paid_count=len(paid),
+                         created_at=m.get("created_at"),end=m.get("current_period_end"),
+                         canceled_at=m.get("canceled_at") or m.get("cancels_at"),next_payment=m.get("current_period_end") if renewal=="active" else None))
+    def total(series,start,days):
+        return _num(sum((series[start+timedelta(days=i)] for i in range(days)),Decimal(0)))
+    return dict(as_of=now.isoformat(), price=_num(price) if price is not None else None, interval=interval,
+        members=rows, active=sum(r["access_active"] for r in rows),
+        renewing=sum(r["renewal"]=="active" for r in rows), canceling=sum(r["renewal"]=="canceling" for r in rows),
+        ended=sum(r["renewal"]=="ended" for r in rows), failed=failed, unknown=unresolved,
+        excluded=excluded, net_unknown=net_unknown,
+        actual={str(n):total(daily,today-timedelta(days=n-1),n) for n in (1,7,30)},
+        net={str(n):total(net_daily,today-timedelta(days=n-1),n) for n in (1,7,30)} if not net_unknown and not excluded else None,
+        expected={str(n):total(forecast,today,n) for n in (1,7,30)} if price is not None and isinstance(interval,int) and interval>0 else None,
+        history=[dict(day=(today-timedelta(days=i)).isoformat(),value=_num(daily[today-timedelta(days=i)])) for i in range(29,-1,-1)],
+        future=[dict(day=(today+timedelta(days=i)).isoformat(),value=_num(forecast[today+timedelta(days=i)])) for i in range(30)])
+
+def _allowed():
+    try: return session.get("admin_authenticated") is True and bool(os.environ.get("SESSION_SECRET")) and os.environ.get("SESSION_SECRET") != "smartxflow-secret-key" and password_login_enabled() and 0 <= time.time()-float(session.get("night_pass_auth_at",0)) < 3600
+    except (ValueError,TypeError): return False
+
+@blueprint.after_request
+def no_cache(response):
+    response.headers["Cache-Control"]="no-store, private"
+    response.headers["X-Content-Type-Options"]="nosniff"
+    response.headers["Referrer-Policy"]="no-referrer"
+    return response
+
+@blueprint.route("/admin/night-pass",methods=["GET","POST"])
+def night_page():
+    if session.get("admin_authenticated") is not True: return redirect("/admin/login")
+    error=None
+    if request.method=="POST":
+        supplied=request.form.get("csrf","")
+        expected=session.get("night_pass_csrf","")
+        if not supplied or not expected or not hmac.compare_digest(supplied,expected):
+            return render_template("admin_night_pass.html",locked=True,error="Oturum doğrulaması başarısız.",csrf=expected),403
+        with _guard:
+            now=time.monotonic()
+            _attempts[:]=[t for t in _attempts if now-t<300]
+            if len(_attempts)>=6:
+                error="Çok fazla deneme. Beş dakika sonra tekrar deneyin."
+            else:
+                _attempts.append(now)
+                if len(request.form.get("password",""))<=512 and verify_admin_password(request.form.get("password","")):
+                    session["night_pass_auth_at"]=time.time()
+                    return redirect("/admin/night-pass")
+                error="Yönetici parolası doğrulanamadı."
+    if "night_pass_csrf" not in session: session["night_pass_csrf"]=secrets.token_urlsafe(32)
+    return render_template("admin_night_pass.html",locked=not _allowed(),error=error,csrf=session["night_pass_csrf"])
+
+@blueprint.route("/api/admin/night-pass/report")
+def report():
+    global _cache
+    if not _allowed(): return jsonify(error="ADMIN_REAUTH_REQUIRED"),403
+    try:
+        with _cache_lock:
+            if _cache and time.monotonic()-_cache[0]<60: data=_cache[1]
+            else:
+                data=fetch_snapshot()
+                _cache=(time.monotonic(),data)
+        return jsonify(data)
+    except (httpx.HTTPError, ValueError, RuntimeError, TypeError, KeyError):
+        return jsonify(error="WHOP_REPORT_UNAVAILABLE"),503
