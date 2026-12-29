@@ -15,6 +15,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install Flask==3.1.1 httpx==0.28.1 pytz
+      - run: python -m pip install Flask==3.1.1 httpx==0.28.1 pytz requests==2.31.0
       - run: python -m py_compile sxf_night_pass_admin.py app.py
       - run: python -m unittest discover -s tests -p 'test_night_pass_dashboard.py' -v
