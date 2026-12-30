@@ -160,8 +160,22 @@ def build_report(variant, memberships, payments, now=None):
         history=[dict(day=(today-timedelta(days=i)).isoformat(),value=_num(daily[today-timedelta(days=i)])) for i in range(29,-1,-1)],
         future=[dict(day=(today+timedelta(days=i)).isoformat(),value=_num(forecast[today+timedelta(days=i)])) for i in range(30)])
 
-def _allowed():
+def _identity_allowed():
     return signing_secret_configured() and (is_secure_admin_session(session) or device.trusted(request.cookies.get(device.COOKIE)))
+
+def _allowed():
+    return signing_secret_configured() and (session.get("admin_authenticated") is True or _identity_allowed())
+
+def _report_for_session(data):
+    if _identity_allowed():
+        return {**data, "identity_visible": True}
+    # Legacy admin sign-in uses a public-by-design anon key. Do not send
+    # personally identifiable names, emails or provider membership IDs to it.
+    fields = ("status", "renewal", "access_active", "renewals", "unknown_reasons",
+              "paid_count", "created_at", "end", "canceled_at", "next_payment")
+    rows = [{**{k:r.get(k) for k in fields}, "name":f"Üye {i}", "email":None}
+            for i,r in enumerate(data["members"],1)]
+    return {**data,"members":rows,"identity_visible":False}
 
 @blueprint.after_request
 def no_cache(response):
@@ -172,7 +186,7 @@ def no_cache(response):
 
 @blueprint.route("/admin/night-pass",methods=["GET"])
 def night_page():
-    if not _allowed(): return redirect("/admin/night-pass/activate")
+    if not _allowed(): return redirect("/admin/login")
     return render_template("admin_night_pass.html")
 
 @blueprint.route("/admin/night-pass/activate",methods=["GET","POST"])
@@ -193,7 +207,7 @@ def activate_device():
         if not token:
             return jsonify(error="ACTIVATION_EXPIRED"),400
         return device.set_cookie(jsonify(ok=True),token)
-    if _allowed(): return redirect("/admin/night-pass")
+    if _identity_allowed(): return redirect("/admin/night-pass")
     nonce=secrets.token_urlsafe(18)
     html=render_template_string("""<!doctype html><html lang="tr"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Night Pass cihaz aktivasyonu</title>
@@ -230,6 +244,6 @@ def report():
             else:
                 data=fetch_snapshot()
                 _cache=(time.monotonic(),data)
-        return jsonify(data)
+        return jsonify(_report_for_session(data))
     except (httpx.HTTPError, ValueError, RuntimeError, TypeError, KeyError):
         return jsonify(error="WHOP_REPORT_UNAVAILABLE"),503

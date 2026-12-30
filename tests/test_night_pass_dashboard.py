@@ -58,8 +58,16 @@ class NightPass(unittest.TestCase):
             c=app.test_client()
             self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
             with c.session_transaction() as s: s["admin_authenticated"]=True
-            self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
-            self.assertIn("/admin/night-pass/activate",c.get("/admin/night-pass").location)
+            self.assertEqual(c.get("/admin/night-pass").status_code,200)
+            snapshot=build_report(V,[member("mem_a")],[],NOW)
+            with patch("sxf_night_pass_admin.fetch_snapshot",return_value=snapshot), patch("sxf_night_pass_admin._cache",None):
+                r=c.get("/api/admin/night-pass/report")
+                self.assertEqual(r.status_code,200)
+                self.assertFalse(r.json["identity_visible"])
+                self.assertNotIn(b"demo@example.invalid",r.data)
+                self.assertNotIn(b"mem_a",r.data)
+                self.assertEqual(r.json["members"][0]["name"],"Üye 1")
+                self.assertEqual(snapshot["members"][0]["email"],"demo@example.invalid")
             with c.session_transaction() as s:
                 csrf=admin_login_csrf(s)
                 self.assertFalse(authenticate_password_login(s,"synthetic-test-password","wrong"))
@@ -73,7 +81,13 @@ class NightPass(unittest.TestCase):
                 self.assertEqual(r.status_code,200)
                 self.assertIn("no-store",r.headers["Cache-Control"])
             with c.session_transaction() as s: s["sxf_admin_login_at"]=time.time()-28801
+            with patch("sxf_night_pass_admin.fetch_snapshot",return_value=snapshot), patch("sxf_night_pass_admin._cache",None):
+                r=c.get("/api/admin/night-pass/report")
+                self.assertEqual(r.status_code,200)
+                self.assertFalse(r.json["identity_visible"])
+            with c.session_transaction() as s: s.clear()
             self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
+            self.assertEqual(c.get("/admin/night-pass").location,"/admin/login")
     def test_one_time_device_enrollment(self):
         app=Flask(__name__,template_folder="../templates");app.secret_key="synthetic-test-only";app.register_blueprint(blueprint)
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ,{"SESSION_SECRET":"synthetic-test-only","SXF_NIGHT_DEVICE_DB":str(Path(directory)/"devices.db")}):
@@ -97,6 +111,7 @@ class NightPass(unittest.TestCase):
             self.assertEqual(c.get("/admin/night-pass").status_code,200)
             with patch("sxf_night_pass_admin.fetch_snapshot",return_value=build_report(V,[],[],NOW)):
                 self.assertEqual(c.get("/api/admin/night-pass/report").status_code,200)
+                self.assertTrue(c.get("/api/admin/night-pass/report").json["identity_visible"])
             self.assertFalse(device.trusted("wrong"))
             device.revoke(secret)
             self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
