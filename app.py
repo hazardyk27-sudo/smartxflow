@@ -8004,7 +8004,8 @@ def admin_logout():
     session.pop('sxf_capitale_archive_unlocked_at', None)
     session.pop('sxf_capitale_archive_recent', None)
     session.pop('sxf_capitale_archive_csrf', None)
-    return redirect('/admin/login')
+    from sxf_night_pass_device import COOKIE, clear_cookie
+    return clear_cookie(redirect('/admin/login'), request.cookies.get(COOKIE))
 
 
 

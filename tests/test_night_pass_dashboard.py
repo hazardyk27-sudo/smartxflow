@@ -1,6 +1,9 @@
 import os
 import time
 import unittest
+import tempfile
+from pathlib import Path
+import sxf_night_pass_device as device
 from datetime import datetime, timezone
 from unittest.mock import patch
 from flask import Flask
@@ -71,4 +74,36 @@ class NightPass(unittest.TestCase):
                 self.assertIn("no-store",r.headers["Cache-Control"])
             with c.session_transaction() as s: s["sxf_admin_login_at"]=time.time()-28801
             self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
+    def test_one_time_device_enrollment(self):
+        app=Flask(__name__,template_folder="../templates");app.secret_key="synthetic-test-only";app.register_blueprint(blueprint)
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ,{"SESSION_SECRET":"synthetic-test-only","SXF_NIGHT_DEVICE_DB":str(Path(directory)/"devices.db")}):
+            c=app.test_client()
+            token=device.issue_activation()
+            origin={"Origin":"https://smartxflow.com"}
+            route="/admin/night-pass/activate"
+            self.assertEqual(c.post(route,json={"token":token},headers=origin).status_code,403)
+            with c.session_transaction() as s: s["admin_authenticated"]=True
+            self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
+            self.assertEqual(c.post(route,json={"token":token}).status_code,403)
+            r=c.post(route,json={"token":token},headers=origin)
+            self.assertEqual(r.status_code,200)
+            self.assertIn("Secure",r.headers["Set-Cookie"])
+            self.assertIn("HttpOnly",r.headers["Set-Cookie"])
+            self.assertIn("SameSite=Strict",r.headers["Set-Cookie"])
+            self.assertEqual(c.post(route,json={"token":token},headers=origin).status_code,400)
+            secret=c.get_cookie(device.COOKIE).value
+            self.assertTrue(device.trusted(secret))
+            with c.session_transaction() as s: s.clear()
+            self.assertEqual(c.get("/admin/night-pass").status_code,200)
+            with patch("sxf_night_pass_admin.fetch_snapshot",return_value=build_report(V,[],[],NOW)):
+                self.assertEqual(c.get("/api/admin/night-pass/report").status_code,200)
+            self.assertFalse(device.trusted("wrong"))
+            device.revoke(secret)
+            self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
+    def test_activation_expiration(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ,{"SXF_NIGHT_DEVICE_DB":str(Path(directory)/"devices.db")}):
+            with patch("sxf_night_pass_device.time.time",return_value=1000):
+                token=device.issue_activation()
+            with patch("sxf_night_pass_device.time.time",return_value=1000+device.ACTIVATION_SECONDS+1):
+                self.assertIsNone(device.activate(token))
 if __name__=="__main__":unittest.main()

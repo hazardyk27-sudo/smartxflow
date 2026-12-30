@@ -7,9 +7,12 @@ import os
 import time
 import threading
 import httpx
-from flask import Blueprint, jsonify, render_template, session, redirect
+from flask import Blueprint, jsonify, render_template, render_template_string, session, redirect, request, make_response
 from services import whop_billing
 from sxf_admin_password_auth import is_secure_admin_session, signing_secret_configured
+import sxf_night_pass_device as device
+import sqlite3
+import secrets
 
 blueprint = Blueprint("sxf_night_pass_admin", __name__)
 TZ = ZoneInfo("Europe/Istanbul")
@@ -158,7 +161,7 @@ def build_report(variant, memberships, payments, now=None):
         future=[dict(day=(today+timedelta(days=i)).isoformat(),value=_num(forecast[today+timedelta(days=i)])) for i in range(30)])
 
 def _allowed():
-    return signing_secret_configured() and is_secure_admin_session(session)
+    return signing_secret_configured() and (is_secure_admin_session(session) or device.trusted(request.cookies.get(device.COOKIE)))
 
 @blueprint.after_request
 def no_cache(response):
@@ -171,6 +174,51 @@ def no_cache(response):
 def night_page():
     if not _allowed(): return redirect("/admin/login?next=night-pass")
     return render_template("admin_night_pass.html")
+
+@blueprint.route("/admin/night-pass/activate",methods=["GET","POST"])
+def activate_device():
+    if not signing_secret_configured():
+        return jsonify(error="DEVICE_UNAVAILABLE"),503
+    if request.method=="POST":
+        if request.headers.get("Origin") not in ("https://smartxflow.com","https://www.smartxflow.com"):
+            return jsonify(error="ORIGIN_REQUIRED"),403
+        if session.get("admin_authenticated") is not True:
+            return jsonify(error="ADMIN_REQUIRED"),403
+        payload=request.get_json(silent=True)
+        if not isinstance(payload,dict):
+            return jsonify(error="INVALID_ACTIVATION"),400
+        try:
+            token=device.activate(payload.get("token"))
+        except (OSError,sqlite3.Error):
+            return jsonify(error="DEVICE_UNAVAILABLE"),503
+        if not token:
+            return jsonify(error="ACTIVATION_EXPIRED"),400
+        return device.set_cookie(jsonify(ok=True),token)
+    nonce=secrets.token_urlsafe(18)
+    html=render_template_string("""<!doctype html><html lang="tr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Night Pass cihaz aktivasyonu</title>
+<style nonce="{{ nonce }}">body{font:16px system-ui;background:#111820;color:#eef3f8;max-width:540px;margin:70px auto;padding:24px}a{color:#71baff}button{padding:12px;font:inherit}p{line-height:1.6}</style>
+<h1>Night Pass cihaz aktivasyonu</h1><p id="status">Güvenilir cihaz doğrulanıyor…</p>
+<p><a href="/admin/login" target="_blank" rel="noopener">Mevcut admin girişini aç</a></p>
+<button id="retry" hidden>Tekrar dene</button>
+<script nonce="{{ nonce }}">
+const status=document.getElementById('status'), retry=document.getElementById('retry');
+const token=location.hash.slice(1);
+async function activate(){
+ if(!/^[A-Za-z0-9_-]{43}$/.test(token)){status.textContent='Aktivasyon bağlantısı eksik.';return;}
+ retry.hidden=true;
+ try{
+ const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token}),credentials:'same-origin',cache:'no-store'});
+ if(r.ok){history.replaceState(null,'',location.pathname);location.replace('/admin/night-pass');return;}
+ status.textContent=r.status===403?'Önce mevcut admin girişini yap, ardından tekrar dene.':r.status===400?'Aktivasyon bağlantısı kullanılmış veya süresi dolmuş.':'Aktivasyon şu an kullanılamıyor.';
+ }catch{status.textContent='Bağlantı hatası.'}
+ retry.hidden=false;
+}
+retry.onclick=activate;activate();
+</script></html>""",nonce=nonce)
+    response=make_response(html)
+    response.headers["Content-Security-Policy"]="default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    return response
 
 @blueprint.route("/api/admin/night-pass/report")
 def report():
