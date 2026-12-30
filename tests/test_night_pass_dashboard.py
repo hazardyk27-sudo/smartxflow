@@ -59,7 +59,7 @@ class NightPass(unittest.TestCase):
             self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
             with c.session_transaction() as s: s["admin_authenticated"]=True
             self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
-            self.assertIn("/admin/login?next=night-pass",c.get("/admin/night-pass").location)
+            self.assertIn("/admin/night-pass/activate",c.get("/admin/night-pass").location)
             with c.session_transaction() as s:
                 csrf=admin_login_csrf(s)
                 self.assertFalse(authenticate_password_login(s,"synthetic-test-password","wrong"))
@@ -81,15 +81,15 @@ class NightPass(unittest.TestCase):
             token=device.issue_activation()
             origin={"Origin":"https://smartxflow.com"}
             route="/admin/night-pass/activate"
-            self.assertEqual(c.post(route,json={"token":token},headers=origin).status_code,403)
-            with c.session_transaction() as s: s["admin_authenticated"]=True
+            self.assertEqual(c.post(route,json={"token":"A"*43},headers=origin).status_code,400)
+            self.assertNotIn(b'type="password"',c.get(route).data)
             self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
             self.assertEqual(c.post(route,json={"token":token}).status_code,403)
             r=c.post(route,json={"token":token},headers=origin)
             self.assertEqual(r.status_code,200)
             self.assertIn("Secure",r.headers["Set-Cookie"])
             self.assertIn("HttpOnly",r.headers["Set-Cookie"])
-            self.assertIn("SameSite=Strict",r.headers["Set-Cookie"])
+            self.assertIn("SameSite=Lax",r.headers["Set-Cookie"])
             self.assertEqual(c.post(route,json={"token":token},headers=origin).status_code,400)
             secret=c.get_cookie(device.COOKIE).value
             self.assertTrue(device.trusted(secret))

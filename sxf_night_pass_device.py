@@ -67,7 +67,7 @@ def revoke(token):
         db.execute("DELETE FROM tokens WHERE digest=? AND kind='device'",(digest,))
 
 def set_cookie(response, token):
-    response.set_cookie(COOKIE,token,max_age=DEVICE_SECONDS,secure=True,httponly=True,samesite="Strict",path="/")
+    response.set_cookie(COOKIE,token,max_age=DEVICE_SECONDS,secure=True,httponly=True,samesite="Lax",path="/")
     return response
 
 def clear_cookie(response, token):
@@ -76,7 +76,7 @@ def clear_cookie(response, token):
     except (OSError,sqlite3.Error):
         # Do not pretend revocation worked. Browser cookie is still removed.
         response.headers["X-Night-Device-Revoke"]="unavailable"
-    response.delete_cookie(COOKIE,secure=True,httponly=True,samesite="Strict",path="/")
+    response.delete_cookie(COOKIE,secure=True,httponly=True,samesite="Lax",path="/")
     return response
 
 if __name__ == "__main__":

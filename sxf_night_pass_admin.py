@@ -172,7 +172,7 @@ def no_cache(response):
 
 @blueprint.route("/admin/night-pass",methods=["GET"])
 def night_page():
-    if not _allowed(): return redirect("/admin/login?next=night-pass")
+    if not _allowed(): return redirect("/admin/night-pass/activate")
     return render_template("admin_night_pass.html")
 
 @blueprint.route("/admin/night-pass/activate",methods=["GET","POST"])
@@ -182,8 +182,7 @@ def activate_device():
     if request.method=="POST":
         if request.headers.get("Origin") not in ("https://smartxflow.com","https://www.smartxflow.com"):
             return jsonify(error="ORIGIN_REQUIRED"),403
-        if session.get("admin_authenticated") is not True:
-            return jsonify(error="ADMIN_REQUIRED"),403
+        # The high-entropy, expiring, operator-issued one-time link is the authentication.
         payload=request.get_json(silent=True)
         if not isinstance(payload,dict):
             return jsonify(error="INVALID_ACTIVATION"),400
@@ -194,23 +193,24 @@ def activate_device():
         if not token:
             return jsonify(error="ACTIVATION_EXPIRED"),400
         return device.set_cookie(jsonify(ok=True),token)
+    if _allowed(): return redirect("/admin/night-pass")
     nonce=secrets.token_urlsafe(18)
     html=render_template_string("""<!doctype html><html lang="tr"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Night Pass cihaz aktivasyonu</title>
 <style nonce="{{ nonce }}">body{font:16px system-ui;background:#111820;color:#eef3f8;max-width:540px;margin:70px auto;padding:24px}a{color:#71baff}button{padding:12px;font:inherit}p{line-height:1.6}</style>
 <h1>Night Pass cihaz aktivasyonu</h1><p id="status">Güvenilir cihaz doğrulanıyor…</p>
-<p><a href="/admin/login" target="_blank" rel="noopener">Mevcut admin girişini aç</a></p>
+<p>Bu cihazı etkinleştirmek için sana özel gönderilen tek kullanımlık bağlantıyı aç. Ek parola gerekmez.</p>
 <button id="retry" hidden>Tekrar dene</button>
 <script nonce="{{ nonce }}">
 const status=document.getElementById('status'), retry=document.getElementById('retry');
 const token=location.hash.slice(1);
 async function activate(){
- if(!/^[A-Za-z0-9_-]{43}$/.test(token)){status.textContent='Aktivasyon bağlantısı eksik.';return;}
+ if(!/^[A-Za-z0-9_-]{43}$/.test(token)){status.textContent='Bu cihaz henüz etkinleştirilmedi. Kişisel aktivasyon bağlantını aç.';return;}
  retry.hidden=true;
  try{
  const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token}),credentials:'same-origin',cache:'no-store'});
  if(r.ok){history.replaceState(null,'',location.pathname);location.replace('/admin/night-pass');return;}
- status.textContent=r.status===403?'Önce mevcut admin girişini yap, ardından tekrar dene.':r.status===400?'Aktivasyon bağlantısı kullanılmış veya süresi dolmuş.':'Aktivasyon şu an kullanılamıyor.';
+ status.textContent=r.status===403?'Doğrulama isteği reddedildi. Bağlantıyı smartxflow.com adresinde aç.':r.status===400?'Aktivasyon bağlantısı kullanılmış veya süresi dolmuş.':'Aktivasyon şu an kullanılamıyor.';
  }catch{status.textContent='Bağlantı hatası.'}
  retry.hidden=false;
 }
