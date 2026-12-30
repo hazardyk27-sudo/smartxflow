@@ -114,6 +114,18 @@
         <div class="error-msg">{{ error }}</div>
         {% endif %}
 
+        {% if password_enabled %}
+        <form method="POST" action="/admin/login{% if target_night %}?next=night-pass{% endif %}">
+            <input type="hidden" name="admin_login_csrf" value="{{ admin_login_csrf }}">
+            <div class="form-group">
+                <label>Yönetici parolası</label>
+                <input type="password" name="admin_password" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="login-btn">Giriş Yap</button>
+        </form>
+        {% endif %}
+        {% if not target_night %}
+        {% if password_enabled %}<details style="margin-top:18px"><summary>Eski admin girişi</summary>{% endif %}
         <form method="POST" action="/admin/login">
             <div class="form-group">
                 <label>Supabase URL</label>
@@ -125,6 +137,9 @@
             </div>
             <button type="submit" class="login-btn">Giriş Yap</button>
         </form>
+        {% if password_enabled %}</details>{% endif %}
+        {% endif %}
+        {% if target_night and not password_enabled %}<p class="error-msg">Güvenli yönetici girişi kullanılamıyor.</p>{% endif %}
     </div>
 <script src="/static/js/i18n.js?v=20261020-full"></script>
 </body>

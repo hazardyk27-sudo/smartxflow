@@ -2,7 +2,7 @@ name: Night Pass dashboard tests
 on:
   push:
     branches: [main, preview]
-    paths: [sxf_night_pass_admin.py, templates/admin_night_pass.html, tests/test_night_pass_dashboard.py, app.py, .github/workflows/night-pass-dashboard-tests.yml]
+    paths: [sxf_admin_password_auth.py, templates/admin_login.html, sxf_night_pass_admin.py, templates/admin_night_pass.html, tests/test_night_pass_dashboard.py, app.py, .github/workflows/night-pass-dashboard-tests.yml]
   workflow_dispatch:
 permissions:
   contents: read

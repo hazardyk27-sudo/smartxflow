@@ -8,6 +8,8 @@ from __future__ import annotations
 import hmac
 import os
 import time
+import secrets
+import threading
 
 from werkzeug.security import check_password_hash
 
@@ -47,3 +49,44 @@ def is_secure_admin_session(state) -> bool:
     except (ValueError, TypeError):
         return False
     return 0 <= age <= MAX_AGE_SECONDS
+
+
+# One password authentication at /admin/login, shared by privileged admin views.
+_login_guard = threading.Lock()
+_login_attempts = []
+
+
+def signing_secret_configured():
+    value = os.environ.get("SESSION_SECRET", "")
+    return bool(value and value != "smartxflow-secret-key")
+
+
+def admin_login_csrf(state):
+    return state.setdefault("sxf_admin_login_csrf", secrets.token_urlsafe(32))
+
+
+def authenticate_password_login(state, candidate, csrf):
+    expected = state.get("sxf_admin_login_csrf", "")
+    if not isinstance(csrf, str) or not csrf or not expected or not hmac.compare_digest(csrf, expected):
+        return False
+    if not signing_secret_configured() or not password_login_enabled():
+        return False
+    if not isinstance(candidate, str) or not 0 < len(candidate) <= 512:
+        return False
+    with _login_guard:
+        now = time.monotonic()
+        _login_attempts[:] = [t for t in _login_attempts if now - t < 300]
+        if len(_login_attempts) >= 6:
+            return False
+        _login_attempts.append(now)
+        if not verify_admin_password(candidate):
+            return False
+        _login_attempts.clear()
+    for key in ("night_pass_auth_at", "night_pass_csrf", "sxf_admin_login_csrf",
+                "sxf_capitale_archive_recent", "sxf_capitale_archive_csrf",
+                "sxf_capitale_archive_unlocked", "sxf_capitale_archive_unlocked_at"):
+        state.pop(key, None)
+    state["admin_authenticated"] = True
+    state["sxf_admin_auth_mode"] = AUTH_MODE
+    state["sxf_admin_login_at"] = time.time()
+    return True

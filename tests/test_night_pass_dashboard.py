@@ -6,6 +6,7 @@ from unittest.mock import patch
 from flask import Flask
 from werkzeug.security import generate_password_hash
 from sxf_night_pass_admin import blueprint, build_report, _all, PLAN
+from sxf_admin_password_auth import AUTH_MODE, admin_login_csrf, authenticate_password_login
 
 NOW=datetime(2026,12,30,12,tzinfo=timezone.utc)
 V={"billing_type":"renewal","billing_period":3,"currency":"eur","renewal_price":3.99}
@@ -55,11 +56,19 @@ class NightPass(unittest.TestCase):
             self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
             with c.session_transaction() as s: s["admin_authenticated"]=True
             self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
-            with c.session_transaction() as s: s["night_pass_auth_at"]=time.time()
+            self.assertIn("/admin/login?next=night-pass",c.get("/admin/night-pass").location)
+            with c.session_transaction() as s:
+                csrf=admin_login_csrf(s)
+                self.assertFalse(authenticate_password_login(s,"synthetic-test-password","wrong"))
+                self.assertTrue(authenticate_password_login(s,"synthetic-test-password",csrf))
+                self.assertEqual(s["sxf_admin_auth_mode"],AUTH_MODE)
+            page=c.get("/admin/night-pass")
+            self.assertEqual(page.status_code,200)
+            self.assertNotIn(b'type="password"',page.data)
             with patch("sxf_night_pass_admin.fetch_snapshot",return_value=build_report(V,[],[],NOW)):
                 r=c.get("/api/admin/night-pass/report")
                 self.assertEqual(r.status_code,200)
                 self.assertIn("no-store",r.headers["Cache-Control"])
-            with c.session_transaction() as s: s["night_pass_auth_at"]=time.time()-3601
+            with c.session_transaction() as s: s["sxf_admin_login_at"]=time.time()-28801
             self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)
 if __name__=="__main__":unittest.main()

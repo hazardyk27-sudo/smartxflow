@@ -7955,23 +7955,41 @@ def admin_panel():
 
 @app.route('/admin/login', methods=['GET', 'POST'])
 def admin_login():
-    """Admin Login Page — original Supabase URL + Anon Key authentication."""
+    """Single admin sign-in; legacy credentials cannot authorize customer reports."""
+    from sxf_admin_password_auth import (admin_login_csrf, authenticate_password_login,
+        is_secure_admin_session, password_login_enabled, signing_secret_configured)
+    target_night = request.args.get('next') == 'night-pass'
+    target = '/admin/night-pass' if target_night else '/admin'
+    enabled = password_login_enabled() and signing_secret_configured()
+    def login_view(error=None):
+        response = make_response(render_template('admin_login.html', error=error,
+            password_enabled=enabled, target_night=target_night,
+            admin_login_csrf=admin_login_csrf(session) if enabled else ''))
+        response.headers['Cache-Control'] = 'no-store, private'
+        return response
+    if request.method == 'GET' and enabled and is_secure_admin_session(session):
+        return redirect(target)
     if request.method == 'POST':
+        if 'admin_password' in request.form:
+            if authenticate_password_login(session, request.form.get('admin_password', ''),
+                                           request.form.get('admin_login_csrf', '')):
+                return redirect(target)
+            return login_view('Yönetici parolası doğrulanamadı. Bir süre sonra tekrar deneyin.')
+        if target_night:
+            return login_view('Night Pass için yönetici parolası ile giriş yapın.')
         submitted_url = request.form.get('supabase_url', '').strip()
         submitted_key = request.form.get('supabase_key', '').strip()
         real_url = os.environ.get('SUPABASE_URL', '')
         real_key = os.environ.get('SUPABASE_ANON_KEY', '')
         if submitted_url == real_url and submitted_key == real_key and real_url and real_key:
-            session.pop('sxf_capitale_archive_recent', None)
-            session.pop('sxf_capitale_archive_csrf', None)
-            session.pop('night_pass_auth_at', None)
-            session.pop('sxf_admin_auth_mode', None)
-            session.pop('sxf_admin_login_at', None)
+            for key in ('sxf_capitale_archive_recent', 'sxf_capitale_archive_csrf',
+                        'night_pass_auth_at', 'night_pass_csrf', 'sxf_admin_auth_mode',
+                        'sxf_admin_login_at', 'sxf_admin_login_csrf'):
+                session.pop(key, None)
             session['admin_authenticated'] = True
             return redirect('/admin')
-        else:
-            return render_template('admin_login.html', error='Geçersiz bilgiler. Lütfen tekrar deneyin.')
-    return render_template('admin_login.html', error=None)
+        return login_view('Geçersiz bilgiler. Lütfen tekrar deneyin.')
+    return login_view()
 
 @app.route('/admin/logout')
 def admin_logout():
@@ -7979,6 +7997,7 @@ def admin_logout():
     session.pop('admin_authenticated', None)
     session.pop('night_pass_auth_at', None)
     session.pop('night_pass_csrf', None)
+    session.pop('sxf_admin_login_csrf', None)
     session.pop('sxf_admin_auth_mode', None)
     session.pop('sxf_admin_login_at', None)
     session.pop('sxf_capitale_archive_unlocked', None)

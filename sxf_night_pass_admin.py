@@ -3,22 +3,18 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from collections import defaultdict
 from zoneinfo import ZoneInfo
-import hmac
 import os
-import secrets
 import time
 import threading
 import httpx
-from flask import Blueprint, jsonify, render_template, request, session, redirect
+from flask import Blueprint, jsonify, render_template, session, redirect
 from services import whop_billing
-from sxf_admin_password_auth import verify_admin_password, password_login_enabled
+from sxf_admin_password_auth import is_secure_admin_session, signing_secret_configured
 
 blueprint = Blueprint("sxf_night_pass_admin", __name__)
 TZ = ZoneInfo("Europe/Istanbul")
 PLAN = whop_billing.PLANS[whop_billing.NIGHT][0]
 ACCOUNT = whop_billing.ACCOUNT
-_guard = threading.Lock()
-_attempts = []
 _cache_lock = threading.Lock()
 _cache = None
 
@@ -162,8 +158,7 @@ def build_report(variant, memberships, payments, now=None):
         future=[dict(day=(today+timedelta(days=i)).isoformat(),value=_num(forecast[today+timedelta(days=i)])) for i in range(30)])
 
 def _allowed():
-    try: return session.get("admin_authenticated") is True and bool(os.environ.get("SESSION_SECRET")) and os.environ.get("SESSION_SECRET") != "smartxflow-secret-key" and password_login_enabled() and 0 <= time.time()-float(session.get("night_pass_auth_at",0)) < 3600
-    except (ValueError,TypeError): return False
+    return signing_secret_configured() and is_secure_admin_session(session)
 
 @blueprint.after_request
 def no_cache(response):
@@ -172,28 +167,10 @@ def no_cache(response):
     response.headers["Referrer-Policy"]="no-referrer"
     return response
 
-@blueprint.route("/admin/night-pass",methods=["GET","POST"])
+@blueprint.route("/admin/night-pass",methods=["GET"])
 def night_page():
-    if session.get("admin_authenticated") is not True: return redirect("/admin/login")
-    error=None
-    if request.method=="POST":
-        supplied=request.form.get("csrf","")
-        expected=session.get("night_pass_csrf","")
-        if not supplied or not expected or not hmac.compare_digest(supplied,expected):
-            return render_template("admin_night_pass.html",locked=True,error="Oturum doğrulaması başarısız.",csrf=expected),403
-        with _guard:
-            now=time.monotonic()
-            _attempts[:]=[t for t in _attempts if now-t<300]
-            if len(_attempts)>=6:
-                error="Çok fazla deneme. Beş dakika sonra tekrar deneyin."
-            else:
-                _attempts.append(now)
-                if len(request.form.get("password",""))<=512 and verify_admin_password(request.form.get("password","")):
-                    session["night_pass_auth_at"]=time.time()
-                    return redirect("/admin/night-pass")
-                error="Yönetici parolası doğrulanamadı."
-    if "night_pass_csrf" not in session: session["night_pass_csrf"]=secrets.token_urlsafe(32)
-    return render_template("admin_night_pass.html",locked=not _allowed(),error=error,csrf=session["night_pass_csrf"])
+    if not _allowed(): return redirect("/admin/login?next=night-pass")
+    return render_template("admin_night_pass.html")
 
 @blueprint.route("/api/admin/night-pass/report")
 def report():
