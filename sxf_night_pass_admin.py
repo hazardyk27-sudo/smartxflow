@@ -138,6 +138,10 @@ def build_report(variant, memberships, payments, now=None):
             renewal = "active"
         else: renewal = "unknown"; unresolved += 1
         paid = [p for p in related if p.get("status")=="paid" and p.get("paid_at")]
+        # The payer email comes from a completed payment linked to this exact membership,
+        # not a profile address or an unrelated/failed checkout.
+        payer_email = next((p.get("customer_email").strip() for p in paid
+                            if isinstance(p.get("customer_email"),str) and p["customer_email"].strip()),None)
         renewals = sum(p.get("billing_reason")=="subscription_cycle" for p in paid)
         unknown_reasons = sum(p.get("billing_reason") in ("subscription","subscription_update",None) for p in paid)
         member_price = _money(m.get("renewal_price")) if m.get("renewal_price") is not None else price
@@ -147,7 +151,7 @@ def build_report(variant, memberships, payments, now=None):
             while t.date()<today+timedelta(days=30) and (not stop_at or t<stop_at):
                 if t>=now: forecast[t.date()]+=member_price
                 t+=timedelta(days=member_interval)
-        rows.append(dict(id=m["id"],name=name,email=email,status=status,renewal=renewal,access_active=access_active,
+        rows.append(dict(id=m["id"],name=name,email=email,payer_email=payer_email,status=status,renewal=renewal,access_active=access_active,
                          renewals=renewals,unknown_reasons=unknown_reasons,paid_count=len(paid),
                          created_at=m.get("created_at"),end=m.get("current_period_end"),
                          canceled_at=m.get("canceled_at") or m.get("cancels_at"),next_payment=m.get("current_period_end") if renewal=="active" else None))
@@ -177,7 +181,7 @@ def _report_for_session(data):
     # personally identifiable names, emails or provider membership IDs to it.
     fields = ("status", "renewal", "access_active", "renewals", "unknown_reasons",
               "paid_count", "created_at", "end", "canceled_at", "next_payment")
-    rows = [{**{k:r.get(k) for k in fields}, "name":f"Üye {i}", "email":None}
+    rows = [{**{k:r.get(k) for k in fields}, "name":f"Üye {i}", "email":None, "payer_email":None}
             for i,r in enumerate(data["members"],1)]
     return {**data,"members":rows,"identity_visible":False}
 

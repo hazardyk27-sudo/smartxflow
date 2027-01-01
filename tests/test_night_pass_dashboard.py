@@ -34,6 +34,14 @@ class NightPass(unittest.TestCase):
         self.assertEqual(report["members"][0]["email"],"synthetic@example.invalid")
         p["membership_id"]="mem_other"
         self.assertIsNone(build_report(V,[m],[p],NOW)["members"][0]["name"])
+    def test_payer_email_uses_only_successful_linked_payment(self):
+        m=member("mem_a")
+        p=payment("p1",customer_email="payer@example.invalid")
+        p2=payment("p2",status="open",customer_email="failed@example.invalid")
+        p3=payment("p3",membership_id="mem_other",customer_email="other@example.invalid")
+        row=build_report(V,[m],[p,p2,p3],NOW)["members"][0]
+        self.assertEqual(row["payer_email"],"payer@example.invalid")
+        self.assertIsNone(build_report(V,[m],[p2,p3],NOW)["members"][0]["payer_email"])
     def test_empty(self):
         d=build_report(V,[],[],NOW)
         self.assertEqual(d["expected"]["30"],0)
@@ -77,6 +85,7 @@ class NightPass(unittest.TestCase):
                 self.assertFalse(r.json["identity_visible"])
                 self.assertNotIn(b"demo@example.invalid",r.data)
                 self.assertNotIn(b"mem_a",r.data)
+                self.assertIsNone(r.json["members"][0]["payer_email"])
                 self.assertEqual(r.json["members"][0]["name"],"Üye 1")
                 self.assertEqual(snapshot["members"][0]["email"],"demo@example.invalid")
             with c.session_transaction() as s:
