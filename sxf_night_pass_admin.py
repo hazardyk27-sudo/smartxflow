@@ -117,8 +117,12 @@ def build_report(variant, memberships, payments, now=None):
     for m in memberships:
         related = sorted(by_member.get(m["id"],[]), key=lambda p:p.get("paid_at") or p.get("created_at") or "", reverse=True)
         user = m.get("user") if isinstance(m.get("user"),dict) else {}
-        name = user.get("name") or user.get("username") or next((p.get("user",{}).get("name") for p in related if isinstance(p.get("user"),dict) and p["user"].get("name")),None)
-        email = user.get("email") or next((p.get("customer_email") for p in related if p.get("customer_email")),None)
+        # Membership list may contain only user_id; linked payments carry the profile.
+        member = m.get("member") if isinstance(m.get("member"),dict) else {}
+        member_user = member.get("user") if isinstance(member.get("user"),dict) else {}
+        profiles = [user, member_user] + [p["user"] for p in related if isinstance(p.get("user"),dict)]
+        name = next((u.get("name") or u.get("username") for u in profiles if u.get("name") or u.get("username")),None)
+        email = user.get("email") or member.get("email") or member_user.get("email") or next((p.get("customer_email") for p in related if p.get("customer_email")),None)
         status = m.get("status") or "unknown"
         cancel = m.get("cancel_at_period_end")
         stop_at = _date(m.get("cancels_at"))

@@ -23,6 +23,17 @@ def payment(id,**kwargs):
        "refunded_amount":{"currency":"eur","amount":"0.00"},"amount_after_fees":{"currency":"eur","amount":"3.52"}}
     return dict(d,**kwargs)
 class NightPass(unittest.TestCase):
+    def test_identity_from_linked_payment(self):
+        m=member("mem_a",user=None,member=None)
+        p=payment("p1",user={"username":"synthetic_whop_user","name":None},customer_email=None)
+        report=build_report(V,[m],[p],NOW)
+        self.assertEqual(report["members"][0]["name"],"synthetic_whop_user")
+        self.assertIsNone(report["members"][0]["email"])
+        p["customer_email"]="synthetic@example.invalid"
+        report=build_report(V,[m],[p],NOW)
+        self.assertEqual(report["members"][0]["email"],"synthetic@example.invalid")
+        p["membership_id"]="mem_other"
+        self.assertIsNone(build_report(V,[m],[p],NOW)["members"][0]["name"])
     def test_empty(self):
         d=build_report(V,[],[],NOW)
         self.assertEqual(d["expected"]["30"],0)
