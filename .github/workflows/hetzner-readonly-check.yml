@@ -1,0 +1,45 @@
+name: Hetzner read-only connectivity check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hetzner-readonly-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Require a verified SSH host fingerprint
+        env:
+          SSH_FINGERPRINT: ${{ secrets.HETZNER_HOST_FINGERPRINT }}
+        run: |
+          test -n "$SSH_FINGERPRINT" || {
+            echo "Configure the verified Hetzner SSH host fingerprint first."
+            exit 1
+          }
+      - name: Read-only server connectivity
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.HETZNER_HOST }}
+          username: ${{ secrets.HETZNER_USER }}
+          key: ${{ secrets.HETZNER_SSH_KEY }}
+          fingerprint: ${{ secrets.HETZNER_HOST_FINGERPRINT }}
+          command_timeout: 30s
+          script: |
+            set -eu
+            test -d /opt/smartxflow
+            test -d /opt/smartxflow/.git
+            if sudo -n -u smartxflow git -C /opt/smartxflow rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+              echo "Repository access: OK"
+            else
+              echo "Repository access: FAILED"
+              exit 1
+            fi
+            echo "Read-only SSH connectivity: OK"
