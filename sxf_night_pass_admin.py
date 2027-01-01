@@ -4,6 +4,8 @@ from decimal import Decimal, InvalidOperation
 from collections import defaultdict
 from zoneinfo import ZoneInfo
 import os
+import re
+from uuid import UUID
 import time
 import threading
 import httpx
@@ -71,6 +73,41 @@ def _all(client, endpoint):
         cursor = nxt
     raise ValueError("pagination limit reached")
 
+def _site_emails(admin, memberships):
+    """Read only the exact site account linked by the signed Whop webhook."""
+    if admin is None:
+        return {}
+    expected = {m["id"]: m.get("user_id") for m in memberships
+                if isinstance(m.get("id"),str) and re.fullmatch(r"mem_[A-Za-z0-9_-]+",m["id"])}
+    result = {}
+    # Bound the query size; do not scan the customer directory or guess by name.
+    ids = list(expected)
+    for i in range(0,len(ids),50):
+        batch = ids[i:i+50]
+        links = admin.table("sxf_whop_memberships").select(
+            "membership_id,user_id,whop_user_id").in_("membership_id",batch).execute().data or []
+        linked = {}
+        for link in links:
+            mid = link.get("membership_id")
+            if mid not in batch:
+                continue
+            if expected[mid] and link.get("whop_user_id") != expected[mid]:
+                continue
+            try:
+                uid = str(UUID(str(link.get("user_id"))))
+            except (ValueError,TypeError,AttributeError):
+                continue
+            linked[mid] = uid
+        if not linked:
+            continue
+        profiles = admin.table("users").select("id,email,deleted_at").in_(
+            "id",list(set(linked.values()))).execute().data or []
+        emails = {str(u["id"]):u["email"].strip() for u in profiles
+                  if u.get("id") and not u.get("deleted_at") and
+                  isinstance(u.get("email"),str) and u["email"].strip()}
+        result.update({mid:emails[uid] for mid,uid in linked.items() if uid in emails})
+    return result
+
 def fetch_snapshot():
     key = os.environ.get("SXF_WHOP_API_KEY")
     if not key: raise RuntimeError("Whop not configured")
@@ -79,7 +116,16 @@ def fetch_snapshot():
         v = _get(client, "/variants/"+PLAN)
         members = _all(client, "/memberships")
         payments = _all(client, "/payments")
-        return build_report(v, members, payments)
+        report = build_report(v, members, payments)
+        try:
+            from services.auth_helpers import _get_admin_client
+            site = _site_emails(_get_admin_client(), members)
+        except Exception:
+            # Site-profile lookup failure must not disrupt billing/renewal reporting.
+            site = {}
+        for row in report["members"]:
+            row["site_email"] = site.get(row["id"])
+        return report
 
 def build_report(variant, memberships, payments, now=None):
     now = (now or _now()).astimezone(TZ)
@@ -181,7 +227,7 @@ def _report_for_session(data):
     # personally identifiable names, emails or provider membership IDs to it.
     fields = ("status", "renewal", "access_active", "renewals", "unknown_reasons",
               "paid_count", "created_at", "end", "canceled_at", "next_payment")
-    rows = [{**{k:r.get(k) for k in fields}, "name":f"Üye {i}", "email":None, "payer_email":None}
+    rows = [{**{k:r.get(k) for k in fields}, "name":f"Üye {i}", "email":None, "payer_email":None, "site_email":None}
             for i,r in enumerate(data["members"],1)]
     return {**data,"members":rows,"identity_visible":False}
 

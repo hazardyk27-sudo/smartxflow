@@ -5,10 +5,10 @@ import tempfile
 from pathlib import Path
 import sxf_night_pass_device as device
 from datetime import datetime, timezone
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 from flask import Flask
 from werkzeug.security import generate_password_hash
-from sxf_night_pass_admin import blueprint, build_report, _all, PLAN
+from sxf_night_pass_admin import blueprint, build_report, _all, _site_emails, PLAN
 from sxf_admin_password_auth import AUTH_MODE, admin_login_csrf, authenticate_password_login
 
 NOW=datetime(2026,12,30,12,tzinfo=timezone.utc)
@@ -42,6 +42,23 @@ class NightPass(unittest.TestCase):
         row=build_report(V,[m],[p,p2,p3],NOW)["members"][0]
         self.assertEqual(row["payer_email"],"payer@example.invalid")
         self.assertIsNone(build_report(V,[m],[p2,p3],NOW)["members"][0]["payer_email"])
+    def test_exact_site_email_link(self):
+        admin=MagicMock()
+        uid="11111111-1111-4111-8111-111111111111"
+        other="22222222-2222-4222-8222-222222222222"
+        admin.table.side_effect=lambda name: links if name=="sxf_whop_memberships" else users
+        links=MagicMock();users=MagicMock()
+        links.select.return_value.in_.return_value.execute.return_value.data=[
+            {"membership_id":"mem_a","user_id":uid,"whop_user_id":"user_a"},
+            {"membership_id":"mem_b","user_id":other,"whop_user_id":"user_wrong"},
+            {"membership_id":"mem_c","user_id":other,"whop_user_id":"user_c"}]
+        users.select.return_value.in_.return_value.execute.return_value.data=[
+            {"id":uid,"email":"site@example.invalid","deleted_at":None},
+            {"id":other,"email":"deleted@example.invalid","deleted_at":"2026-12-31"}]
+        members=[{"id":"mem_a","user_id":"user_a"},{"id":"mem_b","user_id":"user_b"},{"id":"mem_c","user_id":"user_c"}]
+        self.assertEqual(_site_emails(admin,members),{"mem_a":"site@example.invalid"})
+        self.assertEqual(_site_emails(None,members),{})
+        self.assertEqual(_site_emails(admin,[]),{})
     def test_empty(self):
         d=build_report(V,[],[],NOW)
         self.assertEqual(d["expected"]["30"],0)
@@ -79,6 +96,7 @@ class NightPass(unittest.TestCase):
             with c.session_transaction() as s: s["admin_authenticated"]=True
             self.assertEqual(c.get("/admin/night-pass").status_code,200)
             snapshot=build_report(V,[member("mem_a")],[],NOW)
+            snapshot["members"][0]["site_email"]="site@example.invalid"
             with patch("sxf_night_pass_admin.fetch_snapshot",return_value=snapshot), patch("sxf_night_pass_admin._cache",None):
                 r=c.get("/api/admin/night-pass/report")
                 self.assertEqual(r.status_code,200)
@@ -86,6 +104,8 @@ class NightPass(unittest.TestCase):
                 self.assertNotIn(b"demo@example.invalid",r.data)
                 self.assertNotIn(b"mem_a",r.data)
                 self.assertIsNone(r.json["members"][0]["payer_email"])
+                self.assertIsNone(r.json["members"][0]["site_email"])
+                self.assertNotIn(b"site@example.invalid",r.data)
                 self.assertEqual(r.json["members"][0]["name"],"Üye 1")
                 self.assertEqual(snapshot["members"][0]["email"],"demo@example.invalid")
             with c.session_transaction() as s:
