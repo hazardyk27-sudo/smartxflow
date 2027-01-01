@@ -4,11 +4,11 @@ import unittest
 import tempfile
 from pathlib import Path
 import sxf_night_pass_device as device
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from unittest.mock import patch, MagicMock
 from flask import Flask
 from werkzeug.security import generate_password_hash
-from sxf_night_pass_admin import blueprint, build_report, _all, _site_emails, PLAN
+from sxf_night_pass_admin import blueprint, build_report, _all, _site_emails, _parse_range, _range_report, PLAN
 from sxf_admin_password_auth import AUTH_MODE, admin_login_csrf, authenticate_password_login
 
 NOW=datetime(2026,12,30,12,tzinfo=timezone.utc)
@@ -59,6 +59,43 @@ class NightPass(unittest.TestCase):
         self.assertEqual(_site_emails(admin,members),{"mem_a":"site@example.invalid"})
         self.assertEqual(_site_emails(None,members),{})
         self.assertEqual(_site_emails(admin,[]),{})
+    def test_selected_date_range_net_only(self):
+        members=[member("mem_a",created_at="2026-12-29T22:00:00Z"),
+                 member("mem_b",created_at="2026-12-01T00:00:00Z")]
+        payments=[payment("p1",paid_at="2026-12-29T22:15:00Z"),
+                  payment("p2",paid_at="2026-12-29T19:00:00Z",membership_id="mem_b"),
+                  payment("p3",status="open",substatus="failed",paid_at=None,created_at="2026-12-30T08:00:00Z")]
+        snapshot=build_report(V,members,payments,NOW)
+        result=_range_report(snapshot,date(2026,12,30),date(2026,12,30))
+        r=result["range"]
+        self.assertEqual((r["net"],r["paid_count"],r["renewals"],r["failed"],r["new_members"],r["member_count"]),(3.52,1,1,1,1,1))
+        self.assertEqual(r["series"],[{"day":"2026-12-30","value":3.52}])
+        self.assertTrue(result["members"][0]["range_activity"])
+        self.assertFalse(result["members"][1]["range_activity"])
+        self.assertNotIn("actual",result)
+        self.assertNotIn("expected",result)
+        self.assertNotIn("price",result)
+        self.assertNotIn("_net_events",result)
+        self.assertEqual(_range_report(snapshot,date(2026,12,1),date(2026,12,28))["range"]["net"],0)
+        self.assertEqual(_range_report(snapshot,date(2026,12,29),date(2026,12,30))["range"]["net"],7.04)
+    def test_range_unknown_net_is_not_zero(self):
+        snapshot=build_report(V,[member("mem_a")],[
+            payment("p1",paid_at="2026-12-29T10:00:00Z"),
+            payment("p2",amount_after_fees=None)],NOW)
+        r=_range_report(snapshot,date(2026,12,29),date(2026,12,30))["range"]
+        self.assertIsNone(r["net"])
+        self.assertEqual(r["series"],[{"day":"2026-12-29","value":3.52},{"day":"2026-12-30","value":None}])
+        self.assertEqual(_range_report(snapshot,date(2026,12,29),date(2026,12,29))["range"]["net"],3.52)
+        snapshot=build_report(V,[],[payment("p1",paid_at=None)],NOW)
+        r=_range_report(snapshot,date(2026,12,29),date(2026,12,29))["range"]
+        self.assertIsNone(r["net"])
+        self.assertEqual(r["undated_paid"],1)
+    def test_calendar_validation(self):
+        today=date(2026,12,30)
+        self.assertEqual(_parse_range(None,None,today),(date(2026,12,1),today))
+        self.assertEqual(_parse_range("2026-12-30","2026-12-30",today),(today,today))
+        for start,end in [("2026-12-31","2026-12-31"),("2026-12-30","2026-12-29"),("bad","2026-12-30"),("2026-12-01",None)]:
+            with self.assertRaises(ValueError): _parse_range(start,end,today)
     def test_empty(self):
         d=build_report(V,[],[],NOW)
         self.assertEqual(d["expected"]["30"],0)
@@ -112,6 +149,9 @@ class NightPass(unittest.TestCase):
                 self.assertEqual(r.status_code,200)
                 self.assertTrue(r.json["identity_visible"])
                 self.assertEqual(r.json["members"][0]["site_email"],"site@example.invalid")
+                self.assertEqual(c.get("/api/admin/night-pass/report?start=bad&end=bad").status_code,400)
+                self.assertIn("range",r.json)
+                self.assertNotIn("actual",r.json)
                 self.assertIn("no-store",r.headers["Cache-Control"])
             with c.session_transaction() as s: s["sxf_admin_login_at"]=time.time()-28801
             self.assertEqual(c.get("/api/admin/night-pass/report").status_code,403)

@@ -1,5 +1,5 @@
 """Read-only Night Pass membership reporting, with dedicated admin reauthentication."""
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from collections import defaultdict
 from zoneinfo import ZoneInfo
@@ -131,14 +131,23 @@ def build_report(variant, memberships, payments, now=None):
     daily = defaultdict(Decimal)
     net_daily = defaultdict(Decimal)
     net_unknown = 0
+    net_events = []
     excluded = 0
     failed = 0
     for p in payments:
         if p.get("membership_id"): by_member[p["membership_id"]].append(p)
         if p.get("status") != "paid":
-            failed += int(p.get("substatus") in ("failed","blocked","past_due","uncollectible"))
+            if p.get("substatus") in ("failed","blocked","past_due","uncollectible"):
+                failed += 1
+                event_date = _date(p.get("last_payment_attempt_at")) or _date(p.get("created_at"))
+                net_events.append(dict(day=event_date.date().isoformat() if event_date else None,
+                                       membership_id=p.get("membership_id"),kind="failed",net=None,renewal=False))
             continue
         paid = _date(p.get("paid_at"))
+        event = dict(day=paid.date().isoformat() if paid else None,
+                     membership_id=p.get("membership_id"),kind="paid",net=None,
+                     renewal=p.get("billing_reason")=="subscription_cycle")
+        net_events.append(event)
         gross, refund = _money(p.get("total")), _money(p.get("refunded_amount"))
         if not paid or str(p.get("currency","")).lower() != "eur" or gross is None or refund is None:
             excluded += 1; continue
@@ -151,6 +160,7 @@ def build_report(variant, memberships, payments, now=None):
             net_unknown += 1
         else:
             net_daily[paid.date()] += net
+            event["net"] = _num(net)
     recurring = variant.get("billing_type") == "renewal"
     interval = variant.get("billing_period")
     price = _money(variant.get("renewal_price")) if str(variant.get("currency","")).lower()=="eur" else None
@@ -197,11 +207,11 @@ def build_report(variant, memberships, payments, now=None):
         rows.append(dict(id=m["id"],name=name,email=email,payer_email=payer_email,status=status,renewal=renewal,access_active=access_active,
                          renewals=renewals,unknown_reasons=unknown_reasons,paid_count=len(paid),
                          created_at=m.get("created_at"),end=m.get("current_period_end"),
-                         canceled_at=m.get("canceled_at") or m.get("cancels_at"),next_payment=m.get("current_period_end") if renewal=="active" else None))
+                         canceled_at=m.get("canceled_at") or m.get("cancels_at"),actual_canceled_at=m.get("canceled_at"),next_payment=m.get("current_period_end") if renewal=="active" else None))
     def total(series,start,days):
         return _num(sum((series[start+timedelta(days=i)] for i in range(days)),Decimal(0)))
     return dict(as_of=now.isoformat(), price=_num(price) if price is not None else None, interval=interval,
-        members=rows, active=sum(r["access_active"] for r in rows),
+        members=rows, _net_events=net_events, active=sum(r["access_active"] for r in rows),
         renewing=sum(r["renewal"]=="active" for r in rows), canceling=sum(r["renewal"]=="canceling" for r in rows),
         ended=sum(r["renewal"]=="ended" for r in rows), failed=failed, unknown=unresolved,
         excluded=excluded, net_unknown=net_unknown,
@@ -210,6 +220,79 @@ def build_report(variant, memberships, payments, now=None):
         expected={str(n):total(forecast,today,n) for n in (1,7,30)} if price is not None and isinstance(interval,int) and interval>0 else None,
         history=[dict(day=(today-timedelta(days=i)).isoformat(),value=_num(daily[today-timedelta(days=i)])) for i in range(29,-1,-1)],
         future=[dict(day=(today+timedelta(days=i)).isoformat(),value=_num(forecast[today+timedelta(days=i)])) for i in range(30)])
+
+def _parse_range(start, end, today):
+    """Inclusive Istanbul calendar days. Reject malformed or future ranges."""
+    if not start and not end:
+        return today-timedelta(days=29),today
+    if not start or not end or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",start) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",end):
+        raise ValueError("invalid range")
+    first,last=date.fromisoformat(start),date.fromisoformat(end)
+    if first>last or last>today or (last-first).days>=3660:
+        raise ValueError("invalid range")
+    return first,last
+
+def _range_report(snapshot, first, last):
+    """Net-only presentation; no estimated fees, gross revenue or future cash."""
+    first_s,last_s=first.isoformat(),last.isoformat()
+    daily=defaultdict(Decimal)
+    unknown_days=set()
+    undated_paid=0
+    failed=paid_count=renewals=unknown_count=0
+    activity=set()
+    member_renewals=defaultdict(int)
+    member_paid=defaultdict(int)
+    for event in snapshot["_net_events"]:
+        day=event["day"]
+        if not day:
+            if event["kind"]=="paid": undated_paid+=1
+            continue
+        if not first_s<=day<=last_s:
+            continue
+        mid=event.get("membership_id")
+        if mid: activity.add(mid)
+        if event["kind"]=="failed":
+            failed+=1
+            continue
+        paid_count+=1
+        member_paid[mid]+=1
+        if event["renewal"]:
+            renewals+=1
+            member_renewals[mid]+=1
+        if event["net"] is None:
+            unknown_days.add(day)
+            unknown_count+=1
+        else:
+            daily[day]+=Decimal(str(event["net"]))
+    def inside(value):
+        stamp=_date(value)
+        return bool(stamp and first<=stamp.date()<=last)
+    rows=[]
+    new_count=canceled_count=0
+    for original in snapshot["members"]:
+        mid=original["id"]
+        joined=inside(original.get("created_at"))
+        canceled=inside(original.get("actual_canceled_at"))
+        new_count+=int(joined)
+        canceled_count+=int(canceled)
+        if joined or canceled: activity.add(mid)
+        rows.append({**original,"range_activity":mid in activity,
+                     "range_renewals":member_renewals[mid],"range_paid_count":member_paid[mid]})
+    selected=[r for r in rows if r["range_activity"]]
+    series=[]
+    for i in range((last-first).days+1):
+        day=(first+timedelta(days=i)).isoformat()
+        series.append(dict(day=day,value=None if undated_paid or day in unknown_days else _num(daily[day])))
+    net=None if unknown_count or undated_paid else _num(sum(daily.values(),Decimal(0)))
+    return dict(as_of=snapshot["as_of"],interval=snapshot["interval"],members=rows,
+                identity_visible=True,range=dict(start=first_s,end=last_s,days=len(series),
+                member_count=len(selected),new_members=new_count,canceled_members=canceled_count,
+                active=sum(bool(r["access_active"]) for r in selected),
+                renewing=sum(r["renewal"]=="active" for r in selected),
+                canceling=sum(r["renewal"]=="canceling" for r in selected),
+                failed=failed,paid_count=paid_count,renewals=renewals,
+                net=net,net_unknown=unknown_count,undated_paid=undated_paid,
+                series=series))
 
 def _identity_allowed():
     return signing_secret_configured() and is_secure_admin_session(session)
@@ -246,11 +329,15 @@ def report():
     global _cache
     if not _allowed(): return jsonify(error="ADMIN_REAUTH_REQUIRED"),403
     try:
+        first,last=_parse_range(request.args.get("start"),request.args.get("end"),_now().astimezone(TZ).date())
+    except (ValueError,TypeError,OverflowError):
+        return jsonify(error="INVALID_DATE_RANGE"),400
+    try:
         with _cache_lock:
             if _cache and time.monotonic()-_cache[0]<60: data=_cache[1]
             else:
                 data=fetch_snapshot()
                 _cache=(time.monotonic(),data)
-        return jsonify(_report_for_session(data))
+        return jsonify(_report_for_session(_range_report(data,first,last)))
     except (httpx.HTTPError, ValueError, RuntimeError, TypeError, KeyError):
         return jsonify(error="WHOP_REPORT_UNAVAILABLE"),503
